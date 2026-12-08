@@ -8,7 +8,6 @@ services:
         APT_MIRROR: mirrors.aliyun.com
         PIP_INDEX: https://pypi.tuna.tsinghua.edu.cn/simple
         HF_MIRROR: https://hf-mirror.com
-    image: tts-api:0.12
     container_name: tts-api
     ports:
       # 宿主机 29188 → 容器 8880；浏览器访问 http://服务器IP:29188/index.html
