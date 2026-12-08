@@ -1,10 +1,19 @@
 services:
   tts-api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # 国内源；如果构建机可直连官方源，把这三行删掉即可
+        APT_MIRROR: mirrors.aliyun.com
+        PIP_INDEX: https://pypi.tuna.tsinghua.edu.cn/simple
+        HF_MIRROR: https://hf-mirror.com
+    image: tts-api:0.12
     container_name: tts-api
     ports:
-      # 本机/局域网直连：http://localhost:8880/index.html
-      - "8880:8880"
+      # 宿主机 29188 → 容器 8880；浏览器访问 http://服务器IP:29188/index.html
+      # 只允许本机反代访问时改成 "127.0.0.1:29188:8880"
+      - "29188:8880"
     environment:
       # 单次合成最大文本长度(字符)；留空或删除本行即用后端默认值 100000。
       - MAX_TEXT_LENGTH=100000
