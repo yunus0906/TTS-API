@@ -13,6 +13,9 @@ services:
       # 宿主机 29188 → 容器 8880；浏览器访问 http://服务器IP:29188/index.html
       # 只允许本机反代访问时改成 "127.0.0.1:29188:8880"
       - "29188:8880"
+    command: [
+      uvicorn, app:app, --host, 0.0.0.0, --port, 8880, --no-access-log
+    ]
     environment:
       # 单次合成最大文本长度(字符)；留空或删除本行即用后端默认值 100000。
       - MAX_TEXT_LENGTH=100000
