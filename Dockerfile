@@ -38,12 +38,16 @@ RUN pip install --no-cache-dir -i ${PIP_INDEX} -r requirements.txt
 # misaki 的英文 G2P 首次运行会调用 spacy.cli.download() 去 GitHub 取 en_core_web_sm，
 # 国内必然被重置（ConnectionResetError 104）。这里改为安装预置在 vendor/ 的 wheel，
 # 把这条联网依赖彻底去掉。wheel 缺失时直接让构建失败，避免拖到运行期才暴露。
+# 注意：pip 会校验 wheel 文件名，必须是 en_core_web_sm-<版本>-py3-none-any.whl 这种形式，
+# 改名成 en_core_web_sm.whl 会报 "is not a valid wheel filename"，所以这里用通配匹配。
 COPY vendor/ /app/vendor/
-RUN if [ ! -f /app/vendor/en_core_web_sm.whl ]; then \
-        echo "ERROR: 缺少 vendor/en_core_web_sm.whl —— misaki 英文 G2P 必需，国内无法直连 GitHub 下载。" >&2; \
+RUN WHEEL="$(ls /app/vendor/en_core_web_sm-*.whl 2>/dev/null | head -n 1)" \
+ && if [ -z "$WHEEL" ]; then \
+        echo "ERROR: 缺少 vendor/en_core_web_sm-*.whl —— misaki 英文 G2P 必需，国内无法直连 GitHub 下载。" >&2; \
         exit 1; \
     fi \
- && pip install --no-cache-dir --no-deps /app/vendor/en_core_web_sm.whl
+ && echo "installing ${WHEEL}" \
+ && pip install --no-cache-dir --no-deps "${WHEEL}"
 
 COPY app.py index.html api.html style.css favicon.ico ./
 
