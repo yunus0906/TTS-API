@@ -51,6 +51,29 @@ services:
       # 设为非空即对外部程序化客户端(如浏览器扩展)启用鉴权。同源自有页面(/index.html、/api)始终免密。
       # 【部署前请务必改成你自己的随机长密钥】，例如 openssl rand -hex 32 生成。
       - TTS_API_KEY=change-me-to-a-long-random-secret
+      # ------------------------------------------------------------------
+      # 管理后台（可选）：不设 TTS_DB_HOST 即完全关闭，行为与旧版本一致。
+      # 以下均通过宿主机环境变量或同目录 .env 注入，请勿把真实密码写进本文件。
+      #   TTS_DB_HOST=MySQL 地址（本机 MySQL 用 host.docker.internal；同 compose 网络用服务名）
+      #   TTS_DB_PORT=3306
+      #   TTS_DB_USER=专用账号（需对该库有建表/读写权限）
+      #   TTS_DB_PASSWORD=强密码
+      #   TTS_DB_NAME=专用库名
+      # 首次启动会按 TTS_ADMIN_USER/PASSWORD（至少 12 位）创建管理员，建好后可删掉这两项。
+      # HTTPS 公网部署请把 TTS_ADMIN_COOKIE_SECURE 设为 1。
+      # ------------------------------------------------------------------
+      - TTS_DB_HOST=${TTS_DB_HOST:-}
+      - TTS_DB_PORT=${TTS_DB_PORT:-3306}
+      - TTS_DB_USER=${TTS_DB_USER:-tts_admin}
+      - TTS_DB_PASSWORD=${TTS_DB_PASSWORD:-}
+      - TTS_DB_NAME=${TTS_DB_NAME:-tts_admin}
+      - TTS_DB_POOL_SIZE=${TTS_DB_POOL_SIZE:-5}
+      - TTS_DB_CONNECT_TIMEOUT=${TTS_DB_CONNECT_TIMEOUT:-3}
+      - TTS_ADMIN_USER=${TTS_ADMIN_USER:-}
+      - TTS_ADMIN_PASSWORD=${TTS_ADMIN_PASSWORD:-}
+      - TTS_ADMIN_COOKIE_SECURE=${TTS_ADMIN_COOKIE_SECURE:-0}
+      - TTS_ADMIN_EVENTS_ENABLED=${TTS_ADMIN_EVENTS_ENABLED:-1}
+      - TTS_ADMIN_SNAPSHOT_TTL_SECONDS=${TTS_ADMIN_SNAPSHOT_TTL_SECONDS:-10}
     volumes:
       - ./models:/app/models
     # 默认使用 compose 自建网络，无需预先创建任何 external 网络即可 up。

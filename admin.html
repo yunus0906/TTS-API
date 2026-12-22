@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TTS-API 管理后台</title>
+    <script>
+        if (localStorage.getItem("theme") === "dark") {
+            document.documentElement.classList.add("dark");
+        }
+    </script>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="icon" href="/favicon.ico">
+</head>
+<body class="admin-page">
+
+<!-- 登录页 -->
+<div id="loginView" class="adm-login-wrap hidden">
+    <div class="adm-login-card">
+        <div class="adm-login-brand">
+            <div class="adm-logo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                </svg>
+            </div>
+            <div>
+                <h1>TTS-API 管理后台</h1>
+                <p class="sub">业务方 · 密钥 · 放行网址 · 用量统计</p>
+            </div>
+        </div>
+        <div id="loginAlert" class="adm-alert error hidden"></div>
+        <form id="loginForm" autocomplete="on">
+            <div class="adm-field">
+                <label for="loginUser">管理员用户名</label>
+                <input id="loginUser" class="adm-input" type="text" autocomplete="username" required maxlength="64" placeholder="请输入用户名">
+            </div>
+            <div class="adm-field">
+                <label for="loginPass">密码</label>
+                <input id="loginPass" class="adm-input" type="password" autocomplete="current-password" required maxlength="255" placeholder="请输入密码">
+            </div>
+            <button id="loginBtn" type="submit" class="adm-btn block">登录</button>
+        </form>
+        <p class="adm-note" style="margin:1rem 0 0">
+            仅管理员账号可进入。首次使用请在服务端设置 <code>TTS_ADMIN_USER</code> 与
+            <code>TTS_ADMIN_PASSWORD</code>（至少 12 位）后重启服务；未配置数据库时后台不可用，但业务接口不受影响。
+        </p>
+        <div style="margin-top:.8rem;display:flex;justify-content:flex-end">
+            <button type="button" class="adm-btn ghost sm" onclick="toggleTheme()">切换深色 / 浅色</button>
+        </div>
+    </div>
+</div>
+
+<!-- 后台主体 -->
+<div id="appView" class="adm-shell hidden">
+    <aside class="adm-side">
+        <div class="adm-side-brand">
+            <div class="adm-logo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                </svg>
+            </div>
+            <div>
+                <strong>TTS-API</strong>
+                <span>管理后台</span>
+            </div>
+        </div>
+        <nav class="adm-nav" id="admNav">
+            <button type="button" data-page="overview" class="active" onclick="switchPage('overview')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                概览
+            </button>
+            <button type="button" data-page="clients" onclick="switchPage('clients')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                业务方
+            </button>
+            <button type="button" data-page="cors" onclick="switchPage('cors')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 0 20a15.3 15.3 0 0 1 0-20z"/></svg>
+                放行网址
+            </button>
+            <button type="button" data-page="requests" onclick="switchPage('requests')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                最近请求
+            </button>
+            <button type="button" data-page="system" onclick="switchPage('system')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                系统与日志
+            </button>
+        </nav>
+        <div class="adm-side-foot">
+            <div class="adm-user">
+                <span>当前管理员</span>
+                <strong id="currentUser">—</strong>
+            </div>
+            <div style="display:flex;gap:.4rem">
+                <button type="button" class="adm-btn ghost sm" style="flex:1" onclick="toggleTheme()">主题</button>
+                <button type="button" class="adm-btn ghost sm" style="flex:1" onclick="logout()">退出</button>
+            </div>
+        </div>
+    </aside>
+
+    <main class="adm-main">
+        <div class="adm-topbar">
+            <h1 id="pageTitle">概览</h1>
+            <span class="spacer"></span>
+            <span id="globalStatus" class="adm-status-pill"><span class="dot"></span><span id="globalStatusText">加载中</span></span>
+        </div>
+
+        <!-- 概览 -->
+        <section id="page-overview">
+            <div class="adm-toolbar">
+                <span class="adm-note">统计按 UTC 自然日汇总；在线 = 5 分钟内有业务请求</span>
+                <span class="spacer" style="flex:1"></span>
+                <div class="adm-seg" id="overviewRange">
+                    <button type="button" data-days="7" class="active" onclick="setOverviewDays(7)">近 7 天</button>
+                    <button type="button" data-days="30" onclick="setOverviewDays(30)">近 30 天</button>
+                </div>
+                <button type="button" class="adm-btn ghost sm" onclick="loadOverview()">刷新</button>
+            </div>
+            <div class="adm-stats" id="overviewStats"></div>
+            <div class="adm-grid-2">
+                <div class="adm-card">
+                    <div class="adm-card-header">
+                        <h2>请求趋势</h2>
+                        <span class="spacer"></span>
+                        <div class="adm-legend">
+                            <span><i style="background:#0ea5e9"></i>请求</span>
+                            <span><i style="background:#f43f5e"></i>失败 5xx</span>
+                            <span><i style="background:#f59e0b"></i>拒绝 401/403</span>
+                        </div>
+                    </div>
+                    <div id="overviewTrend" class="adm-chart"></div>
+                </div>
+                <div class="adm-card">
+                    <h2>Top 5 业务方</h2>
+                    <div id="overviewTop"></div>
+                </div>
+            </div>
+            <div class="adm-grid-2 even">
+                <div class="adm-card">
+                    <h2>引擎占比</h2>
+                    <div id="overviewEngine"></div>
+                </div>
+                <div class="adm-card">
+                    <h2>端点占比</h2>
+                    <div id="overviewEndpoint"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 业务方 -->
+        <section id="page-clients" class="hidden">
+            <div class="adm-card">
+                <div class="adm-toolbar">
+                    <input id="clientQuery" class="adm-input grow" placeholder="搜索业务方名称 / 备注" maxlength="100" onkeydown="if(event.key==='Enter'){applyClientFilters()}">
+                    <select id="clientStatus" class="adm-select">
+                        <option value="">全部状态</option>
+                        <option value="1">仅启用</option>
+                        <option value="0">仅禁用</option>
+                    </select>
+                    <button type="button" class="adm-btn ghost" onclick="applyClientFilters()">搜索</button>
+                    <span class="spacer" style="flex:1"></span>
+                    <button type="button" class="adm-btn" onclick="openClientModal()">+ 新建业务方</button>
+                </div>
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                        <tr>
+                            <th>业务方</th>
+                            <th>状态</th>
+                            <th class="num">密钥</th>
+                            <th class="num">今日请求</th>
+                            <th class="num">近 7 天请求</th>
+                            <th>最后活跃</th>
+                            <th>最近 IP / Origin</th>
+                            <th>操作</th>
+                        </tr>
+                        </thead>
+                        <tbody id="clientsBody"></tbody>
+                    </table>
+                </div>
+                <div class="adm-pagination" id="clientsPager"></div>
+            </div>
+        </section>
+
+        <!-- 放行网址 -->
+        <section id="page-cors" class="hidden">
+            <div class="adm-boundary">
+                <strong>边界说明：</strong>放行网址（CORS 白名单）只决定浏览器是否允许跨域读取响应，<strong>不是访问控制</strong>；
+                删除网址不会阻止 curl / 脚本 / 智能体直接调用，真正的门禁是 API Key 与反向代理。浏览器预检不命中会返回 400 且不带 CORS 头。
+            </div>
+            <div class="adm-card">
+                <div class="adm-card-header">
+                    <h2>放行网址</h2>
+                    <span id="corsSourceBadge" class="adm-badge"></span>
+                    <span class="spacer"></span>
+                    <button type="button" class="adm-btn" onclick="openCorsModal()">+ 新增放行网址</button>
+                </div>
+                <div id="corsMeta" class="adm-note" style="margin-bottom:.8rem"></div>
+                <div class="adm-toolbar" style="border:1px solid var(--a-border);border-radius:.7rem;padding:.6rem .7rem;background:var(--a-code-bg)">
+                    <span class="adm-note" style="font-weight:600">测试来源</span>
+                    <input id="corsTestInput" class="adm-input grow" placeholder="https://app.example.com" maxlength="512" onkeydown="if(event.key==='Enter'){testCors()}">
+                    <button type="button" class="adm-btn soft" onclick="testCors()">测试是否放行</button>
+                    <div id="corsTestResult" class="adm-note" style="flex-basis:100%"></div>
+                </div>
+                <div class="adm-table-wrap" style="margin-top:.8rem">
+                    <table class="adm-table">
+                        <thead>
+                        <tr>
+                            <th>规则</th>
+                            <th>备注</th>
+                            <th>状态</th>
+                            <th>更新时间</th>
+                            <th>操作</th>
+                        </tr>
+                        </thead>
+                        <tbody id="corsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 最近请求 -->
+        <section id="page-requests" class="hidden">
+            <div class="adm-card">
+                <div class="adm-toolbar">
+                    <select id="reqClient" class="adm-select">
+                        <option value="">全部业务方</option>
+                    </select>
+                    <select id="reqStatus" class="adm-select">
+                        <option value="">全部状态码</option>
+                        <option value="2xx">2xx 成功</option>
+                        <option value="4xx">4xx 拒绝/错误</option>
+                        <option value="401">401</option>
+                        <option value="403">403</option>
+                        <option value="5xx">5xx 失败</option>
+                    </select>
+                    <label class="adm-note">从 <input id="reqFrom" type="datetime-local" class="adm-input" style="width:auto;display:inline-block;padding:.35rem .5rem"></label>
+                    <label class="adm-note">到 <input id="reqTo" type="datetime-local" class="adm-input" style="width:auto;display:inline-block;padding:.35rem .5rem"></label>
+                    <button type="button" class="adm-btn ghost" onclick="applyRequestFilters()">查询</button>
+                    <button type="button" class="adm-btn ghost" onclick="resetRequestFilters()">重置</button>
+                    <span class="spacer" style="flex:1"></span>
+                    <button type="button" class="adm-btn ghost" onclick="loadRequests(state.requests.page)">刷新</button>
+                </div>
+                <div class="adm-table-wrap">
+                    <table class="adm-table">
+                        <thead>
+                        <tr>
+                            <th>时间（本地）</th>
+                            <th>业务方</th>
+                            <th>端点</th>
+                            <th>引擎</th>
+                            <th class="num">状态码</th>
+                            <th class="num">耗时</th>
+                            <th class="num">字符数</th>
+                            <th>IP</th>
+                            <th>Origin</th>
+                            <th>请求 ID</th>
+                        </tr>
+                        </thead>
+                        <tbody id="requestsBody"></tbody>
+                    </table>
+                </div>
+                <div class="adm-pagination" id="requestsPager"></div>
+            </div>
+        </section>
+
+        <!-- 系统与日志 -->
+        <section id="page-system" class="hidden">
+            <div class="adm-stats" id="systemStats"></div>
+            <div class="adm-grid-2 even">
+                <div class="adm-card">
+                    <div class="adm-card-header">
+                        <h2>审计日志</h2>
+                        <span class="spacer"></span>
+                        <button type="button" class="adm-btn ghost sm" onclick="loadAudit(state.audit.page)">刷新</button>
+                    </div>
+                    <div class="adm-table-wrap">
+                        <table class="adm-table">
+                            <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>管理员</th>
+                                <th>动作</th>
+                                <th>对象</th>
+                                <th>详情</th>
+                                <th>IP</th>
+                            </tr>
+                            </thead>
+                            <tbody id="auditBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="adm-pagination" id="auditPager"></div>
+                </div>
+                <div class="adm-card">
+                    <div class="adm-card-header">
+                        <h2>实时日志</h2>
+                        <span class="spacer"></span>
+                        <label class="adm-note" style="display:inline-flex;align-items:center;gap:.3rem"><input type="checkbox" id="liveLogAuto" checked> 每 2 秒刷新</label>
+                        <button type="button" class="adm-btn ghost sm" onclick="loadLiveLogs()">立即刷新</button>
+                    </div>
+                    <pre id="liveLogs" class="adm-logs">加载中…</pre>
+                    <p class="adm-note" style="margin:.5rem 0 0">日志已对 Authorization、X-API-Key、?key=、tts_admin Cookie 等敏感信息脱敏。</p>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- 业务方新建/编辑弹窗 -->
+<div id="clientModal" class="adm-modal-backdrop hidden" onclick="if(event.target===this)closeModal('clientModal')">
+    <div class="adm-modal">
+        <h3 id="clientModalTitle">新建业务方</h3>
+        <form id="clientForm">
+            <div class="adm-field">
+                <label for="clientName">名称</label>
+                <input id="clientName" class="adm-input" maxlength="100" required placeholder="例如：官网前端 / 某智能体项目">
+            </div>
+            <div class="adm-field">
+                <label for="clientNote">备注</label>
+                <textarea id="clientNote" class="adm-textarea" maxlength="255" placeholder="用途、负责人、联系方式等"></textarea>
+            </div>
+            <div id="clientCreateKeyBlock">
+                <div class="adm-field">
+                    <label style="display:inline-flex;align-items:center;gap:.4rem;cursor:pointer">
+                        <input type="checkbox" id="clientCreateKey" checked> 同时创建首把密钥（明文仅展示一次）
+                    </label>
+                </div>
+                <div class="adm-field">
+                    <label for="clientKeyLabel">密钥备注（可选）</label>
+                    <input id="clientKeyLabel" class="adm-input" maxlength="64" placeholder="例如：线上主密钥">
+                </div>
+                <div class="adm-field">
+                    <label for="clientKeyExpires">过期时间（可选，留空永不过期）</label>
+                    <input id="clientKeyExpires" class="adm-input" type="datetime-local">
+                </div>
+            </div>
+            <div class="adm-modal-actions">
+                <button type="button" class="adm-btn ghost" onclick="closeModal('clientModal')">取消</button>
+                <button type="submit" class="adm-btn">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 新建密钥弹窗 -->
+<div id="keyModal" class="adm-modal-backdrop hidden" onclick="if(event.target===this)closeModal('keyModal')">
+    <div class="adm-modal">
+        <h3>新建密钥</h3>
+        <p class="adm-note">同一业务方可持有多把密钥，便于轮换；新密钥创建后请立即保存，关闭弹窗后无法再次查看完整明文。</p>
+        <form id="keyForm">
+            <div class="adm-field">
+                <label for="keyLabel">备注（可选）</label>
+                <input id="keyLabel" class="adm-input" maxlength="64" placeholder="例如：预发环境 / 轮换备用">
+            </div>
+            <div class="adm-field">
+                <label for="keyExpires">过期时间（可选，留空永不过期）</label>
+                <input id="keyExpires" class="adm-input" type="datetime-local">
+            </div>
+            <div class="adm-modal-actions">
+                <button type="button" class="adm-btn ghost" onclick="closeModal('keyModal')">取消</button>
+                <button type="submit" class="adm-btn">生成密钥</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 一次性展示明文密钥 -->
+<div id="keyRevealModal" class="adm-modal-backdrop hidden">
+    <div class="adm-modal wide">
+        <h3>请立即保存完整密钥</h3>
+        <div class="adm-alert warn">此明文密钥只显示这一次，关闭后无法再次查看。若遗失，请吊销后重新创建一把。</div>
+        <div class="adm-key-box">
+            <code id="revealKeyText">—</code>
+            <button type="button" class="adm-btn soft sm" onclick="copyRevealKey()">复制</button>
+        </div>
+        <div id="revealKeyMeta" class="adm-note"></div>
+        <p class="adm-note" style="margin-top:.6rem">使用方式：请求头 <code>X-API-Key: &lt;key&gt;</code> 或 <code>Authorization: Bearer &lt;key&gt;</code>；WebSocket 使用 <code>/ws/tts?key=&lt;key&gt;</code>。服务端只保存 SHA-256 哈希。</p>
+        <div class="adm-modal-actions">
+            <button type="button" class="adm-btn" onclick="closeModal('keyRevealModal')">我已保存，关闭</button>
+        </div>
+    </div>
+</div>
+
+<!-- 放行网址弹窗 -->
+<div id="corsModal" class="adm-modal-backdrop hidden" onclick="if(event.target===this)closeModal('corsModal')">
+    <div class="adm-modal">
+        <h3 id="corsModalTitle">新增放行网址</h3>
+        <form id="corsForm">
+            <div class="adm-field">
+                <label for="corsPattern">来源规则</label>
+                <input id="corsPattern" class="adm-input" maxlength="255" required placeholder="https://app.example.com 或 https://*.example.com">
+                <p class="hint">支持：<code>*</code>（全部放行）、<code>http(s)://host[:port]</code>、<code>https://*.example.com</code>（仅子域，不含裸域）。不要带路径。</p>
+            </div>
+            <div class="adm-field">
+                <label for="corsNote">备注</label>
+                <textarea id="corsNote" class="adm-textarea" maxlength="255" placeholder="用途说明"></textarea>
+            </div>
+            <div class="adm-modal-actions">
+                <button type="button" class="adm-btn ghost" onclick="closeModal('corsModal')">取消</button>
+                <button type="submit" class="adm-btn">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 业务方详情抽屉 -->
+<div id="detailDrawer" class="adm-drawer-backdrop hidden" onclick="if(event.target===this)closeDetail()">
+    <div class="adm-drawer">
+        <div id="detailContent"></div>
+    </div>
+</div>
+
+<!-- 确认弹窗 -->
+<div id="confirmModal" class="adm-modal-backdrop hidden" onclick="if(event.target===this)closeConfirm()">
+    <div class="adm-modal">
+        <h3 id="confirmTitle">确认操作</h3>
+        <p id="confirmMessage" class="adm-note" style="white-space:pre-wrap"></p>
+        <div class="adm-modal-actions">
+            <button type="button" class="adm-btn ghost" onclick="closeConfirm()">取消</button>
+            <button type="button" id="confirmBtn" class="adm-btn danger" onclick="runConfirm()">确认</button>
+        </div>
+    </div>
+</div>
+
+<div class="adm-toast-wrap" id="toastWrap"></div>
+
+<script>
+const state = {
+    user: null,
+    page: "overview",
+    overviewDays: 7,
+    overview: null,
+    clients: { query: "", status: "", page: 1, page_size: 20, total: 0, items: [] },
+    clientMap: {},
+    clientModal: { editingId: null, editingBuiltin: false },
+    detail: { clientId: null, days: 7, data: null, keys: null },
+    keyModalClientId: null,
+    revealKey: "",
+    cors: null,
+    corsModalEditingId: null,
+    requests: { client_id: "", status_class: "", from: "", to: "", page: 1, page_size: 50 },
+    requestsInitialized: false,
+    audit: { page: 1, page_size: 20 },
+    system: null,
+    liveLogTimer: null,
+    liveLogInFlight: false,
+    confirmCallback: null,
+    confirmDanger: true,
+};
+
+// ---------- 基础工具 ----------
+const $ = (id) => document.getElementById(id);
+
+function esc(value) {
+    return String(value === null || value === undefined ? "" : value)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function fmtNum(value) {
+    return Number(value || 0).toLocaleString("zh-CN");
+}
+
+function fmtTime(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString("zh-CN", { hour12: false });
+}
+
+function fmtDate(day) {
+    if (!day) return "—";
+    const parts = String(day).split("-");
+    return parts.length === 3 ? `${parts[1]}-${parts[2]}` : String(day);
+}
+
+function localToISO(value) {
+    if (!value) return null;
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return null;
+    return d.toISOString();
+}
+
+function toggleTheme() {
+    document.documentElement.classList.toggle("dark");
+    localStorage.setItem("theme", document.documentElement.classList.contains("dark") ? "dark" : "light");
+}
+
+function toast(message, type) {
+    const el = document.createElement("div");
+    el.className = "adm-toast " + (type === "err" ? "err" : type === "ok" ? "ok" : "");
+    el.textContent = message;
+    $("toastWrap").appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 3600);
+}
+
+async function api(path, opts = {}) {
+    const method = (opts.method || "GET").toUpperCase();
+    const headers = Object.assign({ "Accept": "application/json" }, opts.headers || {});
+    const init = { method, headers, credentials: "same-origin" };
+    if (opts.body !== undefined) {
+        headers["Content-Type"] = "application/json";
+        init.body = JSON.stringify(opts.body);
+    } else if (!["GET", "HEAD"].includes(method)) {
+        headers["Content-Type"] = "application/json";
+    }
+    const res = await fetch(path, init);
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = { detail: text || ("HTTP " + res.status) }; }
+    if (!res.ok) {
+        let detail = data && data.detail;
+        if (detail && typeof detail !== "string") {
+            try { detail = JSON.stringify(detail); } catch (e) { detail = String(detail); }
+        }
+        if (!detail && data && data.error) detail = data.error.message || JSON.stringify(data.error);
+        const err = new Error(detail || ("请求失败（" + res.status + "）"));
+        err.status = res.status;
+        if (res.status === 401 && !path.endsWith("/login")) {
+            showLogin("会话已过期，请重新登录");
+        }
+        throw err;
+    }
+    return data;
+}
+
+// ---------- 登录 / 布局 ----------
+function showLogin(message) {
+    stopLiveLogs();
+    $("appView").classList.add("hidden");
+    $("loginView").classList.remove("hidden");
+    const alertEl = $("loginAlert");
+    if (message) {
+        alertEl.textContent = message;
+        alertEl.classList.remove("hidden");
+    } else {
+        alertEl.classList.add("hidden");
+    }
+    setTimeout(() => { try { $("loginUser").focus(); } catch (e) {} }, 30);
+}
+
+function showApp() {
+    $("loginView").classList.add("hidden");
+    $("appView").classList.remove("hidden");
+    $("currentUser").textContent = state.user ? state.user.username : "—";
+    switchPage("overview");
+    refreshGlobalStatus();
+}
+
+async function bootstrap() {
+    try {
+        const me = await api("/api/admin/me");
+        state.user = me;
+        showApp();
+    } catch (err) {
+        if (err.status === 401) {
+            showLogin();
+        } else {
+            showLogin(err.message || "管理后台暂不可用");
+        }
+    }
+}
+
+$("loginForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const btn = $("loginBtn");
+    const alertEl = $("loginAlert");
+    alertEl.classList.add("hidden");
+    btn.disabled = true;
+    btn.textContent = "登录中…";
+    try {
+        const data = await api("/api/admin/login", {
+            method: "POST",
+            body: { username: $("loginUser").value.trim(), password: $("loginPass").value },
+        });
+        state.user = data.user;
+        $("loginPass").value = "";
+        showApp();
+    } catch (err) {
+        alertEl.textContent = err.message || "登录失败";
+        alertEl.classList.remove("hidden");
+        if (err.status === 429) $("loginPass").value = "";
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "登录";
+    }
+});
+
+async function logout() {
+    try { await api("/api/admin/logout", { method: "POST" }); } catch (e) {}
+    state.user = null;
+    closeDetail();
+    showLogin();
+}
+
+async function refreshGlobalStatus() {
+    try {
+        const s = await api("/api/admin/system/status");
+        state.system = s;
+        const pill = $("globalStatus");
+        const text = $("globalStatusText");
+        pill.className = "adm-status-pill";
+        if (!s.db_configured) { pill.classList.add("bad"); text.textContent = "未配置数据库"; }
+        else if (!s.db_connected) { pill.classList.add("warn"); text.textContent = "数据库降级"; }
+        else { pill.classList.add("ok"); text.textContent = "数据库正常"; }
+    } catch (e) {
+        const pill = $("globalStatus");
+        pill.className = "adm-status-pill bad";
+        $("globalStatusText").textContent = "状态未知";
+    }
+}
+
+// ---------- 页面切换 ----------
+const PAGE_TITLES = { overview: "概览", clients: "业务方与密钥", cors: "放行网址", requests: "最近请求", system: "系统与日志" };
+
+function switchPage(page) {
+    state.page = page;
+    document.querySelectorAll("#admNav button").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.page === page);
+    });
+    ["overview", "clients", "cors", "requests", "system"].forEach((name) => {
+        const section = $("page-" + name);
+        if (section) section.classList.toggle("hidden", name !== page);
+    });
+    $("pageTitle").textContent = PAGE_TITLES[page] || page;
+    if (page !== "system") stopLiveLogs();
+    if (page === "overview") loadOverview();
+    else if (page === "clients") loadClients();
+    else if (page === "cors") loadCors();
+    else if (page === "requests") initRequestsPage();
+    else if (page === "system") { loadSystem(); loadAudit(1); startLiveLogs(); }
+    refreshGlobalStatus();
+}
+
+// ---------- 概览 ----------
+function setOverviewDays(days) {
+    state.overviewDays = days;
+    document.querySelectorAll("#overviewRange button").forEach((b) => b.classList.toggle("active", Number(b.dataset.days) === days));
+    loadOverview();
+}
+
+async function loadOverview() {
+    try {
+        const data = await api("/api/admin/overview?days=" + state.overviewDays);
+        state.overview = data;
+        renderOverview(data);
+    } catch (err) {
+        if (err.status !== 401) toast(err.message, "err");
+    }
+}
+
+function renderOverview(d) {
+    const t = d.today || {};
+    const anon = d.anonymous_today || {};
+    const cards = [
+        {
+            label: "业务方",
+            value: fmtNum(d.clients_total),
+            meta: `启用 ${fmtNum(d.clients_active)} 个 · 今日活跃 ${fmtNum(d.today_active_clients)} 个`,
+        },
+        {
+            label: "今日请求量",
+            value: fmtNum(t.requests),
+            meta: `失败 ${fmtNum(t.errors)} · 拒绝 ${fmtNum(t.denied)}`,
+        },
+        {
+            label: "今日合成字符数",
+            value: fmtNum(t.text_chars),
+            meta: "成功启动合成后按清洗后文本统计",
+        },
+        {
+            label: "5 分钟在线",
+            value: fmtNum(d.online_clients),
+            meta: "最后活跃时间在 5 分钟内的业务方",
+        },
+        {
+            label: "自有页面 / 匿名",
+            value: fmtNum(anon.requests),
+            meta: `今日失败 ${fmtNum(anon.errors)} · 拒绝 ${fmtNum(anon.denied)}`,
+        },
+        {
+            label: "近 " + d.days + " 天请求",
+            value: fmtNum((d.trend || []).reduce((acc, row) => acc + Number(row.requests || 0), 0)),
+            meta: `${d.start_date} ~ ${d.end_date}（UTC）`,
+        },
+    ];
+    $("overviewStats").innerHTML = cards.map((c) => `
+        <div class="adm-stat">
+            <div class="label">${esc(c.label)}</div>
+            <div class="value">${esc(c.value)}</div>
+            <div class="meta">${esc(c.meta)}</div>
+        </div>`).join("");
+    renderTrendChart(d.trend || []);
+    renderBars("overviewTop", (d.top_clients || []).map((r) => ({ name: r.name || ("#"+r.client_id), value: r.requests, extra: fmtNum(r.text_chars) + " 字" })), "暂无业务方用量数据");
+    renderBars("overviewEngine", (d.by_engine || []).map((r) => ({ name: r.engine || "未知", value: r.requests, extra: fmtNum(r.text_chars) + " 字" })), "暂无引擎统计");
+    renderBars("overviewEndpoint", (d.by_endpoint || []).map((r) => ({ name: endpointLabel(r.endpoint), value: r.requests, extra: `拒绝 ${fmtNum(r.denied)}` })), "暂无端点统计");
+}
+
+function endpointLabel(name) {
+    const map = { rest: "REST /api/tts", ws: "WebSocket /ws/tts", v1: "OpenAI /v1", voices: "音色 /api/voices", auth: "探测 /api/auth", other: "其他" };
+    return map[name] || name || "未知";
+}
+
+function renderBars(targetId, rows, emptyText) {
+    const el = $(targetId);
+    if (!rows.length) { el.innerHTML = `<div class="adm-empty">${esc(emptyText)}</div>`; return; }
+    const max = Math.max(1, ...rows.map((r) => Number(r.value || 0)));
+    el.innerHTML = rows.map((r) => {
+        const pct = Math.max(0, Math.min(100, Number(r.value || 0) / max * 100));
+        return `<div class="adm-bar-row">
+            <span class="bar-name" title="${esc(r.name)}">${esc(r.name)}</span>
+            <span class="adm-bar-track"><span class="adm-bar-fill" style="display:block;width:${pct.toFixed(1)}%"></span></span>
+            <span class="bar-val">${fmtNum(r.value)}${r.extra ? " · " + esc(r.extra) : ""}</span>
+        </div>`;
+    }).join("");
+}
+
+function renderTrendChart(trend) {
+    const el = $("overviewTrend");
+    if (!trend.length) { el.innerHTML = '<div class="adm-empty">暂无趋势数据</div>'; return; }
+    const W = 720, H = 230, left = 42, right = 16, top = 14, bottom = 30;
+    const innerW = W - left - right, innerH = H - top - bottom;
+    const maxVal = Math.max(1, ...trend.map((r) => Math.max(Number(r.requests || 0), Number(r.errors || 0), Number(r.denied || 0))));
+    const xAt = (i) => left + (trend.length === 1 ? innerW / 2 : innerW * i / (trend.length - 1));
+    const yAt = (v) => top + innerH - (Number(v || 0) / maxVal) * innerH;
+    const points = (field) => trend.map((r, i) => [xAt(i), yAt(r[field])]);
+    const linePath = (field) => points(field).map((p, i) => (i === 0 ? "M" : "L") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="请求趋势">`;
+    svg += `<defs><linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.28"/><stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.02"/></linearGradient></defs>`;
+    for (let g = 0; g <= 4; g++) {
+        const y = top + innerH * g / 4;
+        const val = Math.round(maxVal * (4 - g) / 4);
+        svg += `<line class="grid-line" x1="${left}" y1="${y.toFixed(1)}" x2="${W - right}" y2="${y.toFixed(1)}"/>`;
+        svg += `<text x="${left - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end">${fmtNum(val)}</text>`;
+    }
+    svg += `<line class="axis" x1="${left}" y1="${top + innerH}" x2="${W - right}" y2="${top + innerH}"/>`;
+    const reqPts = points("requests");
+    if (reqPts.length) {
+        const area = `M${reqPts[0][0].toFixed(1)},${(top + innerH).toFixed(1)} ` +
+            reqPts.map((p) => `L${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ") +
+            ` L${reqPts[reqPts.length - 1][0].toFixed(1)},${(top + innerH).toFixed(1)} Z`;
+        svg += `<path d="${area}" fill="url(#trendFill)"/>`;
+    }
+    svg += `<path d="${linePath("requests")}" fill="none" stroke="#0ea5e9" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    svg += `<path d="${linePath("errors")}" fill="none" stroke="#f43f5e" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>`;
+    svg += `<path d="${linePath("denied")}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const step = Math.max(1, Math.ceil(trend.length / 8));
+    trend.forEach((row, i) => {
+        if (i % step !== 0 && i !== trend.length - 1) return;
+        const x = xAt(i);
+        svg += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(fmtDate(row.date))}</text>`;
+    });
+    trend.forEach((row, i) => {
+        const x = xAt(i), y = yAt(row.requests);
+        svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.8" fill="#0ea5e9" stroke="var(--a-panel-solid)" stroke-width="1"><title>${esc(row.date)} 请求 ${fmtNum(row.requests)} / 失败 ${fmtNum(row.errors)} / 拒绝 ${fmtNum(row.denied)}</title></circle>`;
+    });
+    svg += "</svg>";
+    el.innerHTML = svg;
+}
+
+// ---------- 业务方 ----------
+function clientName(id) {
+    const c = state.clientMap[String(id)];
+    return c ? c.name : ("#" + id);
+}
+
+function applyClientFilters() {
+    state.clients.query = $("clientQuery").value.trim();
+    state.clients.status = $("clientStatus").value;
+    state.clients.page = 1;
+    loadClients();
+}
+
+async function loadClients() {
+    try {
+        const params = new URLSearchParams();
+        if (state.clients.query) params.set("query", state.clients.query);
+        if (state.clients.status !== "") params.set("status", state.clients.status);
+        params.set("page", state.clients.page);
+        params.set("page_size", state.clients.page_size);
+        const data = await api("/api/admin/clients?" + params.toString());
+        state.clients.items = data.items || [];
+        state.clients.total = data.total || 0;
+        state.clients.items.forEach((c) => { state.clientMap[String(c.id)] = c; });
+        renderClients(data);
+    } catch (err) {
+        if (err.status !== 401) toast(err.message, "err");
+    }
+}
+
+function renderClients(data) {
+    const body = $("clientsBody");
+    if (!state.clients.items.length) {
+        body.innerHTML = '<tr><td colspan="8"><div class="adm-empty">暂无业务方，点击右上角「新建业务方」开始。</div></td></tr>';
+    } else {
+        body.innerHTML = state.clients.items.map((c) => {
+            const builtin = Number(c.is_builtin) === 1;
+            const enabled = Number(c.status) === 1;
+            const activeKeys = Number(c.active_key_count || 0);
+            const totalKeys = Number(c.key_count || 0);
+            const statusBadge = enabled ? '<span class="adm-badge ok">启用</span>' : '<span class="adm-badge bad">禁用</span>';
+            const builtinBadge = builtin ? ' <span class="adm-badge info">内置</span>' : "";
+            const actions = [];
+            actions.push(`<button type="button" class="adm-btn soft sm" onclick="openDetail(${c.id})">详情</button>`);
+            actions.push(`<button type="button" class="adm-btn ghost sm" onclick="openClientModal(${c.id})">编辑</button>`);
+            if (!builtin) {
+                actions.push(`<button type="button" class="adm-btn ${enabled ? "danger-soft" : "ghost"} sm" onclick="toggleClientStatus(${c.id})">${enabled ? "禁用" : "启用"}</button>`);
+            }
+            const lastSeen = c.last_seen_at ? fmtTime(c.last_seen_at) : "—";
+            const ipOrigin = [c.last_ip, c.last_origin].filter(Boolean).join(" / ") || "—";
+            return `<tr>
+                <td class="wrap">
+                    <div style="font-weight:650">${esc(c.name)}${builtinBadge}</div>
+                    <div class="adm-muted" style="font-size:.74rem;white-space:normal;max-width:260px">${esc(c.note || "")}</div>
+                </td>
+                <td>${statusBadge}</td>
+                <td class="num">${fmtNum(activeKeys)} / ${fmtNum(totalKeys)}</td>
+                <td class="num">${fmtNum(c.today_requests)}</td>
+                <td class="num">${fmtNum(c.requests_7d)}</td>
+                <td>${esc(lastSeen)}</td>
+                <td class="wrap">${esc(ipOrigin)}</td>
+                <td><div class="adm-actions">${actions.join("")}</div></td>
+            </tr>`;
+        }).join("");
+    }
+    const pages = data.pages || 0;
+    const page = data.page || 1;
+    $("clientsPager").innerHTML = `
+        <span>共 ${fmtNum(data.total)} 条 · 第 ${page} / ${Math.max(1, pages)} 页</span>
+        <button type="button" class="adm-btn ghost sm" ${page <= 1 ? "disabled" : ""} onclick="changeClientPage(${page - 1})">上一页</button>
+        <button type="button" class="adm-btn ghost sm" ${page >= pages ? "disabled" : ""} onclick="changeClientPage(${page + 1})">下一页</button>`;
+}
+
+function changeClientPage(page) {
+    if (page < 1) return;
+    state.clients.page = page;
+    loadClients();
+}
+
+function openClientModal(clientId) {
+    const modal = $("clientModal");
+    const edit = clientId ? state.clientMap[String(clientId)] : null;
+    state.clientModal.editingId = edit ? edit.id : null;
+    state.clientModal.editingBuiltin = !!(edit && Number(edit.is_builtin) === 1);
+    $("clientModalTitle").textContent = edit ? "编辑业务方" : "新建业务方";
+    $("clientName").value = edit ? edit.name : "";
+    $("clientNote").value = edit ? (edit.note || "") : "";
+    $("clientName").disabled = !!(edit && Number(edit.is_builtin) === 1);
+    $("clientCreateKeyBlock").classList.toggle("hidden", !!edit);
+    $("clientCreateKey").checked = true;
+    $("clientKeyLabel").value = "";
+    $("clientKeyExpires").value = "";
+    modal.classList.remove("hidden");
+    setTimeout(() => { try { (edit && Number(edit.is_builtin) === 1 ? $("clientNote") : $("clientName")).focus(); } catch (e) {} }, 30);
+}
+
+$("clientForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const editingId = state.clientModal.editingId;
+    try {
+        if (editingId) {
+            const body = { note: $("clientNote").value.trim() };
+            if (!state.clientModal.editingBuiltin) body.name = $("clientName").value.trim();
+            const updated = await api(`/api/admin/clients/${editingId}`, { method: "PATCH", body });
+            state.clientMap[String(updated.id)] = updated;
+            toast("业务方已更新", "ok");
+            closeModal("clientModal");
+            await loadClients();
+            if (state.detail.clientId === editingId) await refreshDetail();
+        } else {
+            const createKey = $("clientCreateKey").checked;
+            const body = {
+                name: $("clientName").value.trim(),
+                note: $("clientNote").value.trim(),
+                create_key: createKey,
+                key_label: createKey ? $("clientKeyLabel").value.trim() : "",
+                expires_at: createKey ? localToISO($("clientKeyExpires").value) : null,
+            };
+            const created = await api("/api/admin/clients", { method: "POST", body });
+            state.clientMap[String(created.id)] = created;
+            closeModal("clientModal");
+            toast("业务方已创建", "ok");
+            if (created.created_key) showKeyReveal(created.created_key);
+            await loadClients();
+        }
+    } catch (err) {
+        if (err.status !== 401) toast(err.message, "err");
+    }
+});
+
+function openConfirm(title, message, callback, danger) {
+    $("confirmTitle").textContent = title;
+    $("confirmMessage").textContent = message;
+    const btn = $("confirmBtn");
+    btn.className = "adm-btn " + (danger === false ? "" : "danger");
+    btn.textContent = danger === false ? "确认" : "确认执行";
+    state.confirmCallback = callback;
+    $("confirmModal").classList.remove("hidden");
+}
+
+function closeConfirm() {
+    state.confirmCallback = null;
+    $("confirmModal").classList.add("hidden");
+}
+
+async function runConfirm() {
+    const cb = state.confirmCallback;
+    closeConfirm();
+    if (cb) {
+        try { await cb(); } catch (err) { if (err.status !== 401) toast(err.message, "err"); }
+    }
+}
+
+function toggleClientStatus(clientId) {
+    const c = state.clientMap[String(clientId)];
+    if (!c) return;
+    const enabled = Number(c.status) === 1;
+    const action = enabled ? "禁用" : "启用";
+    openConfirm(`${action}业务方`, `确认${action}「${c.name}」吗？\n${enabled ? "禁用后该业务方的全部密钥将立即返回 403。" : "启用后该业务方的未吊销密钥将恢复可用。"}`, async () => {
+        const updated = await api(`/api/admin/clients/${clientId}`, { method: "PATCH", body: { status: enabled ? 0 : 1 } });
+        state.clientMap[String(updated.id)] = updated;
+        toast(`已${action}：${c.name}`, "ok");
+        await loadClients();
+        if (state.detail.clientId === clientId) await refreshDetail();
+    });
+}
+
+// ---------- 业务方详情 / 密钥 ----------
+async function openDetail(clientId) {
+    state.detail.clientId = clientId;
+    state.detail.days = 7;
+    state.detail.data = null;
+    state.detail.keys = null;
+    $("detailDrawer").classList.remove("hidden");
+    $("detailContent").innerHTML = '<div class="adm-empty">加载中…</div>';
+    await refreshDetail();
+}
+
+function closeDetail() {
+    $("detailDrawer").classList.add("hidden");
+    state.detail.clientId = null;
+}
+
+async function refreshDetail() {
+    const clientId = state.detail.clientId;
+    if (!clientId) return;
+    try {
+        const [usage, keys] = await Promise.all([
+            api(`/api/admin/clients/${clientId}/usage?days=${state.detail.days}`),
+            api(`/api/admin/clients/${clientId}/keys`),
+        ]);
+        state.detail.data = usage;
+        state.detail.keys = keys.items || [];
+        renderDetail();
+    } catch (err) {
+        if (err.status !== 401) {
+            $("detailContent").innerHTML = `<div class="adm-alert error">${esc(err.message)}</div>`;
+        }
+    }
+}
+
+function detailSetDays(days) {
+    state.detail.days = days;
+    refreshDetail();
+}
+
+function renderDetail() {
+    const data = state.detail.data;
+    const keys = state.detail.keys || [];
+    if (!data) return;
+    const c = data.client || {};
+    const builtin = Number(c.is_builtin) === 1;
+    const totals = data.totals || {};
+    const maxDaily = Math.max(1, ...(data.daily || []).map((r) => Number(r.requests || 0)));
+    const dailyBars = (data.daily || []).map((r) => {
+        const h = Math.max(2, Math.round(Number(r.requests || 0) / maxDaily * 54));
+        return `<div title="${esc(r.date)}：请求 ${fmtNum(r.requests)} / 失败 ${fmtNum(r.errors)} / 拒绝 ${fmtNum(r.denied)}" style="flex:1;min-width:6px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;height:68px">
+            <span style="display:block;width:100%;max-width:14px;height:${h}px;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#38bdf8,#6366f1)"></span>
+            <span style="font-size:9px;color:var(--a-muted)">${esc(fmtDate(r.date))}</span>
+        </div>`;
+    }).join("");
+    const endpointRows = (data.by_endpoint || []).map((r) => `<tr><td>${esc(endpointLabel(r.endpoint))}</td><td class="num">${fmtNum(r.requests)}</td><td class="num">${fmtNum(r.errors)}</td><td class="num">${fmtNum(r.denied)}</td><td class="num">${fmtNum(r.text_chars)}</td></tr>`).join("");
+    const engineRows = (data.by_engine || []).map((r) => `<tr><td>${esc(r.engine || "未知")}</td><td class="num">${fmtNum(r.requests)}</td><td class="num">${fmtNum(r.text_chars)}</td></tr>`).join("");
+    const keyRows = keys.length ? keys.map((k) => {
+        let badge;
+        const now = new Date();
+        if (Number(k.status) === 0) badge = '<span class="adm-badge bad">已吊销</span>';
+        else if (k.expires_at && new Date(k.expires_at) <= now) badge = '<span class="adm-badge warn">已过期</span>';
+        else badge = '<span class="adm-badge ok">启用</span>';
+        const action = Number(k.status) === 1
+            ? `<button type="button" class="adm-btn danger-soft sm" onclick="revokeKey(${k.id})">吊销</button>`
+            : '<span class="adm-muted">—</span>';
+        return `<tr>
+            <td>${esc(k.label || "（无备注）")}</td>
+            <td class="adm-mono">${esc(k.key_prefix)}…</td>
+            <td>${badge}</td>
+            <td>${esc(fmtTime(k.created_at))}</td>
+            <td>${k.expires_at ? esc(fmtTime(k.expires_at)) : "永不"}</td>
+            <td>${k.last_used_at ? esc(fmtTime(k.last_used_at)) : "—"}</td>
+            <td>${action}</td>
+        </tr>`;
+    }).join("") : '<tr><td colspan="7"><div class="adm-empty">该业务方暂无密钥</div></td></tr>';
+
+    const lastSeen = state.clientMap[String(c.id)];
+    const content = `
+        <div class="adm-drawer-header">
+            <div>
+                <h3>${esc(c.name || ("#" + c.id))}
+                    ${builtin ? ' <span class="adm-badge info">内置</span>' : ""}
+                    ${Number(c.status) === 1 ? ' <span class="adm-badge ok">启用</span>' : ' <span class="adm-badge bad">禁用</span>'}
+                </h3>
+                <div class="adm-note" style="margin-top:.2rem">${esc(c.note || "（无备注）")}</div>
+            </div>
+            <button type="button" class="adm-btn ghost sm close" onclick="closeDetail()">关闭</button>
+        </div>
+        <dl class="adm-kv">
+            <dt>业务方 ID</dt><dd>${esc(c.id)}</dd>
+            <dt>最后活跃</dt><dd>${esc(fmtTime(lastSeen && lastSeen.last_seen_at))}</dd>
+            <dt>最后 IP</dt><dd>${esc((lastSeen && lastSeen.last_ip) || "—")}</dd>
+            <dt>最后 Origin</dt><dd>${esc((lastSeen && lastSeen.last_origin) || "—")}</dd>
+            <dt>最后端点</dt><dd>${esc((lastSeen && lastSeen.last_endpoint) || "—")}</dd>
+            <dt>User-Agent</dt><dd style="word-break:break-word">${esc((lastSeen && lastSeen.last_user_agent) || "—")}</dd>
+        </dl>
+
+        <div class="adm-drawer-section">
+            <div class="adm-card-header">
+                <h4 style="margin:0">用量（近 ${data.days} 天）</h4>
+                <span class="spacer"></span>
+                <div class="adm-seg">
+                    <button type="button" class="${data.days === 7 ? "active" : ""}" onclick="detailSetDays(7)">7 天</button>
+                    <button type="button" class="${data.days === 30 ? "active" : ""}" onclick="detailSetDays(30)">30 天</button>
+                </div>
+            </div>
+            <div class="adm-stats" style="margin-bottom:.6rem">
+                <div class="adm-stat"><div class="label">请求</div><div class="value" style="font-size:1.1rem">${fmtNum(totals.requests)}</div></div>
+                <div class="adm-stat"><div class="label">失败 / 拒绝</div><div class="value" style="font-size:1.1rem">${fmtNum(totals.errors)} / ${fmtNum(totals.denied)}</div></div>
+                <div class="adm-stat"><div class="label">合成字符</div><div class="value" style="font-size:1.1rem">${fmtNum(totals.text_chars)}</div></div>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:3px;padding:.3rem .1rem;border-bottom:1px solid var(--a-border)">${dailyBars}</div>
+            <div style="margin-top:.8rem" class="adm-table-wrap">
+                <table class="adm-table"><thead><tr><th>Endpoint</th><th class="num">请求</th><th class="num">失败</th><th class="num">拒绝</th><th class="num">字符</th></tr></thead>
+                <tbody>${endpointRows || '<tr><td colspan="5"><div class="adm-empty">暂无数据</div></td></tr>'}</tbody></table>
+            </div>
+            <div style="margin-top:.7rem" class="adm-table-wrap">
+                <table class="adm-table"><thead><tr><th>引擎</th><th class="num">请求</th><th class="num">字符</th></tr></thead>
+                <tbody>${engineRows || '<tr><td colspan="3"><div class="adm-empty">暂无数据</div></td></tr>'}</tbody></table>
+            </div>
+        </div>
+
+        <div class="adm-drawer-section">
+            <div class="adm-card-header">
+                <h4 style="margin:0">密钥</h4>
+                <span class="spacer"></span>
+                ${builtin ? '<span class="adm-badge">环境变量内置</span>' : `<button type="button" class="adm-btn sm" onclick="openKeyModal(${c.id})">+ 新建密钥</button>`}
+            </div>
+            ${builtin ? '<p class="adm-note">内置业务方使用环境变量 TTS_API_KEY，不支持在后台发放或吊销数据库密钥；如需轮换请修改 TTS_API_KEY 并重启服务。</p>' : ''}
+            <div class="adm-table-wrap" style="margin-top:.5rem">
+                <table class="adm-table">
+                    <thead><tr><th>备注</th><th>前缀</th><th>状态</th><th>创建</th><th>过期</th><th>最后使用</th><th>操作</th></tr></thead>
+                    <tbody>${keyRows}</tbody>
+                </table>
+            </div>
+        </div>`;
+    $("detailContent").innerHTML = content;
+}
+
+function openKeyModal(clientId) {
+    state.keyModalClientId = clientId;
+    $("keyLabel").value = "";
+    $("keyExpires").value = "";
+    $("keyModal").classList.remove("hidden");
+    setTimeout(() => { try { $("keyLabel").focus(); } catch (e) {} }, 30);
+}
+
+$("keyForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const clientId = state.keyModalClientId;
+    if (!clientId) return;
+    try {
+        const created = await api(`/api/admin/clients/${clientId}/keys`, {
+            method: "POST",
+            body: { label: $("keyLabel").value.trim(), expires_at: localToISO($("keyExpires").value) },
+        });
+        closeModal("keyModal");
+        showKeyReveal(created);
+        await refreshDetail();
+        await loadClients();
+    } catch (err) {
+        if (err.status !== 401) toast(err.message, "err");
+    }
+});
+
+function showKeyReveal(keyData) {
+    state.revealKey = keyData.key || "";
+    $("revealKeyText").textContent = state.revealKey || "—";
+    const expires = keyData.expires_at ? fmtTime(keyData.expires_at) : "永不过期";
+    $("revealKeyMeta").textContent = `业务方：${clientName(keyData.client_id)} · 备注：${keyData.label || "（无）"} · 前缀：${keyData.key_prefix}… · 过期：${expires}`;
+    $("keyRevealModal").classList.remove("hidden");
+}
+
+async function copyRevealKey() {
+    const key = state.revealKey;
+    if (!key) return;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(key);
+        } else {
+            const ta = document.createElement("textarea");
+            ta.value = key; document.body.appendChild(ta); ta.select();
+            document.execCommand("copy"); document.body.removeChild(ta);
+        }
+        toast("已复制完整密钥", "ok");
+    } catch (e) {
+        toast("复制失败，请手动选择复制", "err");
+    }
+}
+
+function revokeKey(keyId) {
+    const row = (state.detail.keys || []).find((k) => Number(k.id) === Number(keyId));
+    const label = row ? `${row.label || "（无备注）"}（${row.key_prefix}…）` : ("#" + keyId);
+    openConfirm("吊销密钥", `确认吊销密钥 ${label} 吗？\n吊销不可恢复，该密钥之后的请求将立即返回 403；如需继续使用请重新创建一把。`, async () => {
+        await api(`/api/admin/keys/${keyId}/revoke`, { method: "POST" });
+        toast("密钥已吊销", "ok");
+        await refreshDetail();
+        await loadClients();
+    });
+}
+
+// ---------- 放行网址 ----------
+async function loadCors() {
+    try {
+        const data = await api("/api/admin/cors-origins");
+        state.cors = data;
+        renderCors(data);
+    } catch (err) {
+        if (err.status !== 401) toast(err.message, "err");
+    }
+}
+
+function renderCors(data) {
+    const source = data.source === "db" ? "数据库（管理端已接管）" : "环境变量 TTS_CORS_ALLOW_ORIGINS（尚未接管）";
+    const badge = $("corsSourceBadge");
+    badge.textContent = data.source === "db" ? "生效来源：数据库" : "生效来源：环境变量";
+    badge.className = "adm-badge " + (data.source === "db" ? "ok" : "warn");
+    const items = data.items || [];
+    const envText = (data.env_origins || []).join(" , ") || "（空）";
+    $("corsMeta").innerHTML = `
+        <div>当前生效来源：<strong>${esc(source)}</strong>；首次在管理端新增或修改放行网址后会自动切换为数据库接管，之后环境变量不再生效。</div>
+        <div style="margin-top:.25rem">当前生效规则（${(data.effective || []).length} 条）：<span class="adm-mono">${esc((data.effective || []).join(" , ") || "（无，浏览器跨域将被拦截）")}</span></div>
+        <div style="margin-top:.25rem">环境变量原始值：<span class="adm-mono">${esc(envText)}</span></div>`;
+    const body = $("corsBody");
+    if (!items.length) {
+        body.innerHTML = '<tr><td colspan="5"><div class="adm-empty">暂无放行网址</div></td></tr>';
+        return;
+    }
+    body.innerHTML = items.map((r) => {
+        const enabled = Number(r.status) === 1;
+        return `<tr>
+            <td class="adm-mono">${esc(r.pattern)}</td>
+            <td class="wrap">${esc(r.note || "")}</td>
+            <td>${enabled ? '<span class="adm-badge ok">启用</span>' : '<span class="adm-badge bad">禁用</span>'}</td>
+            <td>${esc(fmtTime(r.updated_at))}</td>
+            <td><div class="adm-actions">
+                <button type="button" class="adm-btn ghost sm" onclick="openCorsModal(${r.id})">编辑</button>
+                <button type="button" class="adm-btn ghost sm" onclick="toggleCorsStatus(${r.id})">${enabled ? "禁用" : "启用"}</button>
+                <button type="button" class="adm-btn danger-soft sm" onclick="deleteCorsOrigin(${r.id})">删除</button>
+            </div></td>
+        </tr>`;
+    }).join("");
+}
+
+function openCorsModal(originId) {
+    const item = originId && state.cors ? (state.cors.items || []).find((r) => Number(r.id) === Number(originId)) : null;
+    state.corsModalEditingId = item ? item.id : null;
+    $("corsModalTitle").textContent = item ? "编辑放行网址" : "新增放行网址";
+    $("corsPattern").value = item ? item.pattern : "";
+    $("corsNote").value = item ? (item.note || "") : "";
+    $("corsModal").classList.remove("hidden");
+    setTimeout(() => { try { $("corsPattern").focus(); } catch (e) {} }, 30);
+}
+
+$("corsForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const editingId = state.corsModalEditingId;
+    try {
+        if (editingId) {
+            await api(`/api/admin/cors-origins/${editingId}`, {
+                method: "PATCH",
+                body: { pattern: $("corsPattern").value.trim(), note: $("corsNote").value.trim() },
+            });
+            toast("放行网址已更新", "ok");
+        } else {
+            await api("/api/admin/cors-origins", {
+                method: "POST",
+                body: { pattern: $("corsPattern").value.trim(), note: $("corsNote").value.trim() },
+            });
+            toast("放行网址已新增并生效", "ok");
+        }
+        closeModal("corsModal");
+        await loadCors();
+    } catch (err) {
+        if (err.status !== 401) toast(err.message, "err");
+    }
+});
+
+function toggleCorsStatus(originId) {
+    const item = (state.cors && state.cors.items || []).find((r) => Number(r.id) === Number(originId));
+    if (!item) return;
+    const enabled = Number(item.status) === 1;
+    const action = enabled ? "禁用" : "启用";
+    openConfirm(`${action}放行网址`, `确认${action}规则 ${item.pattern} 吗？`, async () => {
+        await api(`/api/admin/cors-origins/${originId}`, { method: "PATCH", body: { status: enabled ? 0 : 1 } });
+        toast(`已${action}：${item.pattern}`, "ok");
+        await loadCors();
+    }, false);
+}
+
+function deleteCorsOrigin(originId) {
+    const item = (state.cors && state.cors.items || []).find((r) => Number(r.id) === Number(originId));
+    if (!item) return;
+    openConfirm("删除放行网址", `确认删除规则 ${item.pattern} 吗？\n删除后该来源的浏览器跨域请求将不再获得 CORS 头。`, async () => {
+        await api(`/api/admin/cors-origins/${originId}`, { method: "DELETE" });
+        toast("放行网址已删除", "ok");
+        await loadCors();
+    });
+}
+
+async function testCors() {
+    const origin = $("corsTestInput").value.trim();
+    const out = $("corsTestResult");
+    if (!origin) { out.textContent = "请输入要测试的 Origin，例如 https://app.example.com"; return; }
+    try {
+        const res = await api("/api/admin/cors-origins/test", { method: "POST", body: { origin } });
+        const parts = [];
+        if (!res.valid) parts.push("来源格式无效（应为 scheme://host[:port]）");
+        parts.push(res.allowed ? `✅ 放行，命中规则：${res.matched_rule}` : "⛔ 不放行（预检将返回 400 且无 CORS 头）");
+        parts.push(`生效来源：${res.source === "db" ? "数据库" : "环境变量"}（共 ${res.effective_count} 条规则）`);
+        out.textContent = parts.join(" · ");
+        out.style.color = res.allowed ? "var(--a-ok)" : "var(--a-danger)";
+    } catch (err) {
+        if (err.status !== 401) { out.textContent = err.message; out.style.color = "var(--a-danger)"; }
+    }
+}
+
+// ---------- 最近请求 ----------
+async function initRequestsPage() {
+    if (!state.requestsInitialized) {
+        state.requestsInitialized = true;
+        try {
+            const data = await api("/api/admin/clients?page=1&page_size=100");
+            (data.items || []).forEach((c) => { state.clientMap[String(c.id)] = c; });
+            const select = $("reqClient");
+            const current = select.value;
+            select.innerHTML = '<option value="">全部业务方</option>' +
+                '<option value="0">自有页面 / 匿名（ID 0）</option>' +
+                (data.items || []).map((c) => `<option value="${c.id}">${esc(c.name)}${Number(c.is_builtin) === 1 ? "（内置）" : ""}</option>`).join("");
+            select.value = current;
+        } catch (err) {
+            if (err.status !== 401) toast(err.message, "err");
+        }
+    }
+    await loadRequests(state.requests.page);
+}
+
+function applyRequestFilters() {
+    state.requests.client_id = $("reqClient").value;
+    state.requests.status_class = $("reqStatus").value;
+    state.requests.from = $("reqFrom").value;
+    state.requests.to = $("reqTo").value;
+    state.requests.page = 1;
+    loadRequests(1);
+}
+
+function resetRequestFilters() {
+    $("reqClient").value = "";
+    $("reqStatus").value = "";
+    $("reqFrom").value = "";
+    $("reqTo").value = "";
+    state.requests = { client_id: "", status_class: "", from: "", to: "", page: 1, page_size: 50 };
+    loadRequests(1);
+}
+
+async function loadRequests(page) {
+    if (page) state.requests.page = page;
+    try {
+        const params = new URLSearchParams();
+        if ($("reqClient").value !== "") params.set("client_id", $("reqClient").value);
+        if ($("reqStatus").value !== "") params.set("status_class", $("reqStatus").value);
+        const fromIso = localToISO($("reqFrom").value);
+        const toIso = localToISO($("reqTo").value);
+        if (fromIso) params.set("from", fromIso);
+        if (toIso) params.set("to", toIso);
+        params.set("page", state.requests.page);
+        params.set("page_size", state.requests.page_size);
+        const data = await api("/api/admin/requests?" + params.toString());
+        renderRequests(data);
+    } catch (err) {
+        if (err.status !== 401) toast(err.message, "err");
+    }
+}
+
+function renderRequests(data) {
+    const body = $("requestsBody");
+    const items = data.items || [];
+    if (!items.length) {
+        body.innerHTML = '<tr><td colspan="10"><div class="adm-empty">暂无请求事件（需要开启 TTS_ADMIN_EVENTS_ENABLED，默认开启；明细保留 7 天）</div></td></tr>';
+    } else {
+        body.innerHTML = items.map((r) => {
+            const statusClass = r.status_code >= 500 ? "bad" : (r.status_code === 401 || r.status_code === 403 ? "warn" : "ok");
+            const client = r.client_id === 0 ? (r.auth_ok ? "自有页面 / 匿名" : "未认证") : clientName(r.client_id);
+            return `<tr>
+                <td>${esc(fmtTime(r.created_at))}</td>
+                <td class="wrap">${esc(client)}${r.key_prefix ? `<div class="adm-mono adm-muted">${esc(r.key_prefix)}…</div>` : ""}</td>
+                <td>${esc(endpointLabel(r.endpoint))}</td>
+                <td>${esc(r.engine || "—")}</td>
+                <td class="num"><span class="adm-badge ${statusClass}">${esc(r.status_code)}</span></td>
+                <td class="num">${fmtNum(r.duration_ms)} ms</td>
+                <td class="num">${fmtNum(r.text_chars)}</td>
+                <td class="mono wrap">${esc(r.ip || "—")}</td>
+                <td class="wrap">${esc(r.origin || "—")}</td>
+                <td class="adm-mono wrap">${esc(r.request_id || "—")}</td>
+            </tr>`;
+        }).join("");
+    }
+    const pages = data.pages || 0;
+    const page = data.page || 1;
+    $("requestsPager").innerHTML = `
+        <span>共 ${fmtNum(data.total)} 条 · 第 ${page} / ${Math.max(1, pages)} 页</span>
+        <button type="button" class="adm-btn ghost sm" ${page <= 1 ? "disabled" : ""} onclick="loadRequests(${page - 1})">上一页</button>
+        <button type="button" class="adm-btn ghost sm" ${page >= pages ? "disabled" : ""} onclick="loadRequests(${page + 1})">下一页</button>`;
+}
+
+// ---------- 系统 / 审计 / 日志 ----------
+async function loadSystem() {
+    try {
+        const s = await api("/api/admin/system/status");
+        state.system = s;
+        renderSystemStatus(s);
+    } catch (err) {
+        if (err.status !== 401) toast(err.message, "err");
+    }
+}
+
+function renderSystemStatus(s) {
+    const cards = [
+        {
+            label: "数据库连接",
+            value: !s.db_configured ? "未配置" : (s.db_connected ? "已连接" : "不可用"),
+            meta: s.db_configured ? `${s.db_host || ""} / ${s.db_name || ""}` : "设置 TTS_DB_HOST 后启用",
+        },
+        {
+            label: "运行状态",
+            value: s.degraded ? "降级运行" : (s.initialized ? "正常" : "初始化中"),
+            meta: s.degraded_reason || (s.db_error || "使用内存快照提供服务"),
+        },
+        {
+            label: "快照刷新时间",
+            value: s.last_snapshot_at ? fmtTime(s.last_snapshot_at) : "—",
+            meta: `定时周期 ${s.snapshot_ttl_seconds} 秒 · 写操作后同步刷新`,
+        },
+        {
+            label: "统计缓冲",
+            value: `${fmtNum(s.usage_buffer_size)} / ${fmtNum(s.usage_buffer_limit)}`,
+            meta: `落库周期 ${s.flush_interval_seconds} 秒；满后丢弃最旧条目`,
+        },
+        {
+            label: "请求事件缓冲",
+            value: `${fmtNum(s.event_buffer_size)} / ${fmtNum(s.event_buffer_limit)}`,
+            meta: s.events_enabled ? "明细已开启（保留 7 天）" : "明细已关闭",
+        },
+        {
+            label: "放行来源",
+            value: s.cors_source === "db" ? "数据库" : "环境变量",
+            meta: `已启用规则 ${fmtNum(s.cors_patterns_count)} 条`,
+        },
+        {
+            label: "快照业务方 / 密钥",
+            value: `${fmtNum(s.clients_count)} / ${fmtNum(s.keys_count)}`,
+            meta: "来自最近一次内存快照",
+        },
+        {
+            label: "保留策略",
+            value: `${s.retention.usage_days} 天`,
+            meta: `用量 ${s.retention.usage_days} 天 · 明细 ${s.retention.events_days} 天 · 审计 ${s.retention.audit_days} 天`,
+        },
+    ];
+    $("systemStats").innerHTML = cards.map((c) => `
+        <div class="adm-stat">
+            <div class="label">${esc(c.label)}</div>
+            <div class="value" style="font-size:1.05rem">${esc(c.value)}</div>
+            <div class="meta" title="${esc(c.meta)}">${esc(c.meta)}</div>
+        </div>`).join("");
+}
+
+async function loadAudit(page) {
+    if (page) state.audit.page = page;
+    try {
+        const data = await api(`/api/admin/audit-logs?page=${state.audit.page}&page_size=${state.audit.page_size}`);
+        const body = $("auditBody");
+        const items = data.items || [];
+        if (!items.length) {
+            body.innerHTML = '<tr><td colspan="6"><div class="adm-empty">暂无审计日志</div></td></tr>';
+        } else {
+            body.innerHTML = items.map((r) => {
+                let detail = "";
+                if (r.detail !== null && r.detail !== undefined) {
+                    try { detail = typeof r.detail === "string" ? r.detail : JSON.stringify(r.detail); } catch (e) { detail = String(r.detail); }
+                }
+                return `<tr>
+                    <td>${esc(fmtTime(r.created_at))}</td>
+                    <td>${esc(r.admin_name || ("#" + r.admin_id))}</td>
+                    <td><span class="adm-badge info">${esc(r.action)}</span></td>
+                    <td>${esc((r.target_type || "") + (r.target_id ? "#" + r.target_id : ""))}</td>
+                    <td class="wrap" style="max-width:220px;white-space:normal;word-break:break-word">${esc(detail || "—")}</td>
+                    <td class="adm-mono">${esc(r.ip || "—")}</td>
+                </tr>`;
+            }).join("");
+        }
+        const pages = data.pages || 0;
+        const pageNow = data.page || 1;
+        $("auditPager").innerHTML = `
+            <span>共 ${fmtNum(data.total)} 条 · 第 ${pageNow} / ${Math.max(1, pages)} 页</span>
+            <button type="button" class="adm-btn ghost sm" ${pageNow <= 1 ? "disabled" : ""} onclick="loadAudit(${pageNow - 1})">上一页</button>
+            <button type="button" class="adm-btn ghost sm" ${pageNow >= pages ? "disabled" : ""} onclick="loadAudit(${pageNow + 1})">下一页</button>`;
+    } catch (err) {
+        if (err.status !== 401) toast(err.message, "err");
+    }
+}
+
+async function loadLiveLogs() {
+    if (state.liveLogInFlight) return;
+    const checkbox = $("liveLogAuto");
+    if (checkbox && !checkbox.checked && state.liveLogTimer) return;
+    state.liveLogInFlight = true;
+    try {
+        const data = await api("/api/admin/logs?limit=200");
+        const pre = $("liveLogs");
+        const lines = data.lines || [];
+        pre.textContent = lines.length ? lines.join("\n") : "（当前没有日志）";
+        pre.scrollTop = pre.scrollHeight;
+    } catch (err) {
+        if (err.status === 401) stopLiveLogs();
+    } finally {
+        state.liveLogInFlight = false;
+    }
+}
+
+function startLiveLogs() {
+    stopLiveLogs();
+    loadLiveLogs();
+    state.liveLogTimer = setInterval(loadLiveLogs, 2000);
+}
+
+function stopLiveLogs() {
+    if (state.liveLogTimer) {
+        clearInterval(state.liveLogTimer);
+        state.liveLogTimer = null;
+    }
+}
+
+// ---------- 弹窗通用 ----------
+function closeModal(id) {
+    const el = $(id);
+    if (el) el.classList.add("hidden");
+    if (id === "keyRevealModal") {
+        state.revealKey = "";
+        $("revealKeyText").textContent = "—";
+        $("revealKeyMeta").textContent = "";
+    }
+}
+
+document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const visible = ["keyRevealModal", "confirmModal", "clientModal", "keyModal", "corsModal"]
+        .find((id) => $(id) && !$(id).classList.contains("hidden"));
+    if (visible) { closeModal(visible); return; }
+    if (!$("detailDrawer").classList.contains("hidden")) closeDetail();
+});
+
+bootstrap();
+</script>
+</body>
+</html>

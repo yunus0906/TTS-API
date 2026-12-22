@@ -49,7 +49,7 @@ RUN WHEEL="$(ls /app/vendor/en_core_web_sm-*.whl 2>/dev/null | head -n 1)" \
  && echo "installing ${WHEEL}" \
  && pip install --no-cache-dir --no-deps "${WHEEL}"
 
-COPY app.py index.html api.html style.css favicon.ico ./
+COPY app.py admin_store.py admin_routes.py index.html api.html admin.html style.css favicon.ico ./
 
 EXPOSE 8880
 

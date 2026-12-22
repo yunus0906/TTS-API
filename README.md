@@ -198,6 +198,9 @@ FastAPI (app.py)
 ```text
 tts-api
 ├── app.py              # FastAPI backend: REST, WebSocket, /v1, engines
+├── admin_store.py      # Optional MySQL admin storage, snapshots, stats buffering
+├── admin_routes.py     # /api/admin/* JSON endpoints
+├── admin.html          # Admin console page (/admin)
 ├── index.html          # Browser UI: playback, Auto routing, i18n
 ├── api.html            # Interactive API docs + tester
 ├── style.css           # Shared styles, dark mode
@@ -247,6 +250,10 @@ The service has built-in API Key authentication so external clients (browser ext
 - External clients send the key via `X-API-Key: <key>` for REST (preferred, especially behind Caddy Basic Auth; `Authorization: Bearer <key>` also works), and `/ws/tts?key=<key>` for WebSocket.
 
 For real network isolation still run behind a reverse proxy (e.g. Caddy); the key provides controlled access for external integrations.
+
+## Admin console (optional)
+
+Setting `TTS_DB_HOST` (plus `TTS_DB_PORT`, `TTS_DB_USER`, `TTS_DB_PASSWORD`, `TTS_DB_NAME`) enables a MySQL-backed console at `/admin`: multiple business clients and one-time API keys (stored only as SHA-256 hashes, revocable/expiring), a dynamic CORS whitelist, usage statistics, recent request events, audit logs, and database status. On first start with an empty admin table, set `TTS_ADMIN_USER` and `TTS_ADMIN_PASSWORD` (at least 12 characters) to create the administrator; there is no default password, and both variables can be removed after bootstrap. Without `TTS_DB_HOST`, the console stays disabled and the service behaves exactly as the single-key mode above. See [API.md](API.md) for endpoints, security boundaries, and CORS rules.
 
 ## Reverse proxy (Caddy)
 

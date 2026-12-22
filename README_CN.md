@@ -38,7 +38,8 @@ API 客户端直接发 `kokoro` 或 `edge`。
 
 ```bash
 # 外部 REST（先配置 TTS_API_KEY；仅在关闭鉴权时可省略该请求头）
-curl http://localhost:8880/api/tts \
+# Docker Compose 默认将宿主机 29188 映射到容器 8880
+curl http://localhost:29188/api/tts \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $TTS_API_KEY" \
   -d '{"text":"Hello world","engine":"edge","voice":"en-US-AvaNeural","speed":1.0}' \
@@ -77,19 +78,23 @@ TTS-API 把两个引擎挂在同一个 FastAPI 服务上。浏览器与 REST / W
 
 ### Docker（推荐）
 
-需要 Git、带 Docker Compose 插件的 Docker Engine/Desktop、首次构建和下载模型所需的网络，以及足以承载 4 GiB 内存上限的资源。镜像会安装 `espeak-ng`、`ffmpeg`、`libsndfile1`、CPU 版 torch 和 Python 依赖，然后在端口 `8880` 上运行 `uvicorn app:app`（PyTorch CPU + 两个 Kokoro pipeline 峰值约 2–2.5G）。镜像默认带 `--no-access-log`：浏览器 WebSocket 鉴权可能使用 `?key=` 查询参数，不能把它写进 Uvicorn access log。
+需要带 Docker Compose 插件的 Docker Engine/Desktop、首次构建和下载模型所需的网络，以及足以承载 4 GiB 内存上限的资源。**从项目文件目录直接部署，不需要 `git clone`**：把整个项目目录放到服务器上（或就在本机项目目录），保证目录里有 `Dockerfile`、`docker-compose.yml`、`requirements.txt`、`app.py`、`index.html`、`api.html`、`style.css`、`favicon.ico` 和 `vendor/en_core_web_sm-*.whl` 即可。镜像会安装 `espeak-ng`、`ffmpeg`、`libsndfile1`、CPU 版 torch 和 Python 依赖，然后在端口 `8880` 上运行 `uvicorn app:app`（PyTorch CPU + 两个 Kokoro pipeline 峰值约 2–2.5G）。镜像默认带 `--no-access-log`：浏览器 WebSocket 鉴权可能使用 `?key=` 查询参数，不能把它写进 Uvicorn access log。
 
-1. 获取代码并校验 compose 配置：
+> `vendor/en_core_web_sm-*.whl` 是构建必需的预置 spacy 模型 wheel，缺失会直接中止构建；上传/拷贝时不要漏掉 `vendor/`。
+
+1. 进入项目文件目录并校验 compose 配置：
 
    ```bash
-   git clone https://github.com/babutree/TTS-API.git
-   cd TTS-API
+   cd /path/to/TTS-API
+   ls Dockerfile docker-compose.yml requirements.txt vendor/
    docker compose config --quiet
    ```
 
 2. 首次运行前调整 `docker-compose.yml`：
 
    - `TTS_API_KEY` — 改成你自己的强随机值（例如 `openssl rand -hex 32`），留空则完全开放。
+   - `ports` — 默认映射宿主机 `29188` → 容器 `8880`，部署后访问 `http://localhost:29188`。若只允许本机反代访问，改成 `127.0.0.1:29188:8880`；不要直接暴露给不可信网络。
+   - `build.args` — 默认使用国内 apt / pip / Hugging Face 镜像（`APT_MIRROR`、`PIP_INDEX`、`HF_MIRROR`）；构建机能直连官方源时可删掉这三行。
    - `MAX_TEXT_LENGTH` — 单次合成最大字符数（默认 `100000`）。
    - `TTS_CORS_ALLOW_ORIGINS` — 允许的浏览器来源，多个值用英文逗号分隔（默认 `*`）。
    - `EDGE_VOICES_CACHE_TTL_SECONDS` — Edge 音色列表缓存时长，必须是有限非负数（默认 `86400` 秒）。`0` 表示不跨刷新批次保留；失败、空或畸形响应都不会覆盖旧缓存。
@@ -104,12 +109,12 @@ TTS-API 把两个引擎挂在同一个 FastAPI 服务上。浏览器与 REST / W
    - `TTS_MAX_REQUEST_BODY_BYTES` — HTTP 请求体字节上限，同时约束声明长度和 chunked 实际累计大小（默认 `1048576`）。
    - `TTS_RESPONSE_WRITE_TIMEOUT_SECONDS` — 慢速 HTTP 客户端的单次响应块写入超时，兼作 WebSocket 单帧发送超时（默认 `30` 秒；`0` 表示关闭）。请求任务取消时也会取消并等待挂起的子写入，再展开合成清理。置 `0` 时，半开的 WebSocket 客户端（在线但不读取）可能让 sender 与已满的输出队列永久挂起，连带钉死 handler 持有的合成槽位——不可信网络环境下请保持非零。
    - `KOKORO_MAX_UNIT_CHARS` — Kokoro 单次内部推理片段最大字符数（默认 `2000`）。更长的合法单元会内部切分，但不会新增 WebSocket `seg`；硬切可能改变韵律，仍需真实听测。
-   - `volumes` — `./models:/app/models` 缓存 Kokoro 模型权重，容器重建无需重新下载。
-   - `ports` — 映射 `8880` 供本机直连。若要用外部反代网络（如 Caddy 的 `caddy_net`），先 `docker network create caddy_net`，再取消 `docker-compose.yml` 里可选的 `networks` 注释块。
+   - `volumes` — `./models:/app/models` 缓存 Kokoro 模型权重，容器重建无需重新下载。该路径相对于 `docker-compose.yml` 所在目录，请确保该目录可写。
+   - `networks` — 默认使用 compose 自建网络。若要用外部反代网络（如 Caddy 的 `caddy_net`），先 `docker network create caddy_net`，再取消 `docker-compose.yml` 里可选的 `networks` 注释块。
 
-   启动前请务必替换公开的占位 `TTS_API_KEY`，且不要提交该密钥。`TTS_CORS_ALLOW_ORIGINS=*` 只适合可信测试环境。`8880:8880` 可能监听所有主机接口；没有明确的防火墙或反向代理访问控制时，不要把它暴露给不可信网络。API Key 也不保护同源自带 UI。
+   启动前请务必替换公开的占位 `TTS_API_KEY`，且不要提交该密钥。`TTS_CORS_ALLOW_ORIGINS=*` 只适合可信测试环境。`29188:8880` 会监听所有主机接口；没有明确的防火墙或反向代理访问控制时，不要把它暴露给不可信网络，建议改成 `127.0.0.1:29188:8880`。API Key 也不保护同源自带 UI。
 
-3. 构建并启动：
+3. 构建并启动（首次构建会下载基础镜像 `python:3.12.15` 并安装 torch / spacy 等依赖，耗时可能较长；建议在终端或后台执行，避免网页终端断开导致构建中断）：
 
    ```bash
    docker compose up --build -d
@@ -119,17 +124,21 @@ TTS-API 把两个引擎挂在同一个 FastAPI 服务上。浏览器与 REST / W
 
    镜像已关闭 Uvicorn access log，但 `docker compose logs` 与任何反代日志仍是原始运维数据，不等于已经脱敏。分享给对话、工单或公开报告前，必须自行检查并删除凭据、请求 URI 与用户文本；每一层反代或负载均衡都应配置为省略或脱敏 query string。怀疑密钥已进日志时应立即轮换。
 
-4. 首次启动会把 Kokoro 模型权重下载到 `./models`，并预热两个 pipeline。启动期间服务可能暂不可用，或 `GET http://localhost:8880/` 返回 `503`；只有它返回 HTTP `200` 且 `"ready": true` 才算就绪。compose `healthcheck` 提供 `start_period: 60s` 的启动宽限期，但网络较慢时下载可能更久。
+4. 首次启动会把 Kokoro 模型权重下载到 `./models`，并预热两个 pipeline。启动期间服务可能暂不可用，或 `GET http://localhost:29188/` 返回 `503`；只有它返回 HTTP `200` 且 `"ready": true` 才算就绪。compose `healthcheck` 提供 `start_period: 60s` 的启动宽限期，但网络较慢时下载可能更久，此时容器显示 `unhealthy` 属正常现象，不要重启容器。
 
-5. 打开 `http://localhost:8880/index.html`（或通过你的反代访问）。
+5. 打开 `http://localhost:29188/index.html`（或通过你的反代访问）。
 
-更新 / 重启 / 查看日志：
+更新 / 重启 / 查看日志（从文件部署时，先覆盖更新项目目录中的文件，再重新构建）：
 
 ```bash
+# 覆盖代码文件后重建（只改 app.py / index.html 等代码文件时很快；改了 requirements.txt 或 Dockerfile 会重装依赖）
 docker compose up --build -d
 docker compose logs -f tts-api
-docker compose down
+docker restart tts-api   # 仅重启，不重建
+docker compose down      # 停止并移除容器；不要加 -v，否则会删除模型缓存卷
 ```
+
+> 更新时保留 `models/` 目录，避免重新下载约 330 MB 的 Kokoro 权重。不要执行 `docker compose down -v`。
 
 ### 本地运行
 
@@ -150,17 +159,16 @@ uvicorn app:app --host 0.0.0.0 --port 8880 --no-access-log
 <summary><strong>复制安装提示词</strong></summary>
 
 ```text
-你是可操作终端的编码助手，只在我当前这台机器上工作。请从
-https://github.com/babutree/TTS-API.git 安装并验证 TTS-API。
-项目变更只能发生在选定的安装目录内。
+你是可操作终端的编码助手，只在我当前这台机器上工作。请在当前项目文件目录中安装并验证 TTS-API（项目文件已在本机，不需要 git clone）。
+项目变更只能发生在当前项目目录内。
 
-1. 修改前先检测操作系统、CPU 架构、Shell、可用内存和磁盘、目标目录状态、8880 端口占用、已有 tts-api 容器，以及 Docker daemon 和 `docker compose` 是否可用。先报告阻塞项。不得覆盖已有代码库、丢弃 Git 修改、停止无关进程或容器，也不得强占已使用的端口。
+1. 修改前先检测操作系统、CPU 架构、Shell、可用内存和磁盘、目标目录状态、29188 端口占用、已有 tts-api 容器，以及 Docker daemon 和 `docker compose` 是否可用。先报告阻塞项。不得覆盖已有代码库、丢弃已有修改、停止无关进程或容器，也不得强占已使用的端口。
 
-2. 优先使用 Docker Compose，只有不存在正确的代码库时才克隆。服务设有 4 GiB 内存上限，首次启动会把 Kokoro 权重下载到 `./models`。保留模型缓存和卷。缺少 Docker/Compose 时，安装系统软件包或使用管理员/sudo 权限前必须征得确认。
+2. 优先使用 Docker Compose，直接使用项目目录里的 `Dockerfile` 和 `docker-compose.yml`。服务设有 4 GiB 内存上限，首次启动会把 Kokoro 权重下载到 `./models`。保留模型缓存和卷。缺少 Docker/Compose 时，安装系统软件包或使用管理员/sudo 权限前必须征得确认。
 
-3. 将 `TTS_API_KEY=change-me-to-a-long-random-secret` 视为不安全值。在本机生成强随机密钥，不得在对话、日志、diff 或报告中暴露，也不得提交。如果现有配置需要把密钥写入受跟踪文件，先暂停并征得确认。本机部署也要注意 `8880:8880` 可能绑定所有主机接口；应绑定回环地址，否则先征得同意。任何网络或公网部署都必须先获得明确授权，确认准确的 `TTS_CORS_ALLOW_ORIGINS`，并约定 TLS、反向代理、防火墙和 UI 访问控制；CORS 和 API Key 都不等于网络隔离或 UI 登录。
+3. 将 `TTS_API_KEY=change-me-to-a-long-random-secret` 视为不安全值。在本机生成强随机密钥，不得在对话、日志、diff 或报告中暴露，也不得提交。如果现有配置需要把密钥写入受跟踪文件，先暂停并征得确认。本机部署也要注意 `29188:8880` 可能绑定所有主机接口；应绑定回环地址，否则先征得同意。任何网络或公网部署都必须先获得明确授权，确认准确的 `TTS_CORS_ALLOW_ORIGINS`，并约定 TLS、反向代理、防火墙和 UI 访问控制；CORS 和 API Key 都不等于网络隔离或 UI 登录。
 
-4. 先运行 `docker compose config --quiet`，再运行 `docker compose up --build -d`、`docker compose ps`，并通过 `docker compose logs --tail=100 tts-api` 读取有长度上限的日志。镜像关闭了 Uvicorn access log，但容器和反代日志仍是原始运维数据；分享任何片段前必须检查并删除凭据、请求 URI 与用户文本。最多等待 15 分钟并轮询 `http://localhost:8880/`；下载和预热期间可能连接失败或返回 HTTP 503。只有收到 HTTP 200 且 JSON 中 `ready: true` 后才能宣告成功，随后验证 `http://localhost:8880/index.html`。超时则报告未完成，不得删除容器或缓存。
+4. 先运行 `docker compose config --quiet`，再运行 `docker compose up --build -d`、`docker compose ps`，并通过 `docker compose logs --tail=100 tts-api` 读取有长度上限的日志。镜像关闭了 Uvicorn access log，但容器和反代日志仍是原始运维数据；分享任何片段前必须检查并删除凭据、请求 URI 与用户文本。最多等待 15 分钟并轮询 `http://localhost:29188/`；下载和预热期间可能连接失败或返回 HTTP 503。只有收到 HTTP 200 且 JSON 中 `ready: true` 后才能宣告成功，随后验证 `http://localhost:29188/index.html`。超时则报告未完成，不得删除容器或缓存。
 
 5. 如果 Docker 不可行且我同意回退，在项目内创建虚拟环境并使用 Python 3.10+。检查 `ffmpeg` 和 `espeak-ng`；安装缺失的系统依赖前先征得确认。安装 `requirements.txt`，在 8880 端口启动 Uvicorn，并执行相同的就绪检查。
 
@@ -198,6 +206,9 @@ FastAPI (app.py)
 ```text
 tts-api
 ├── app.py              # FastAPI 后端：REST、WebSocket、/v1、双引擎
+├── admin_store.py      # 可选管理后台存储、MySQL/内存实现、快照与统计
+├── admin_routes.py     # /api/admin/* JSON 接口
+├── admin.html          # 管理后台页面（/admin）
 ├── index.html          # 浏览器界面：播放、Auto 路由、中英切换
 ├── api.html            # 交互式 API 文档与测试器
 ├── style.css           # 样式与深色模式
@@ -247,6 +258,10 @@ python -m unittest discover -s tests -p "test_*.py" -v
 - 外部客户端携带密钥：REST 优先用 `X-API-Key: <密钥>`（尤其适合 Caddy Basic Auth 前置场景；`Authorization: Bearer <密钥>` 也可用），WebSocket 用 `/ws/tts?key=<密钥>`。
 
 如需真正的网络隔离，仍建议部署在反向代理（如 Caddy）之后；密钥用于为外部集成提供受控接入能力。
+
+## 管理后台（可选）
+
+设置 `TTS_DB_HOST`（以及 `TTS_DB_PORT`、`TTS_DB_USER`、`TTS_DB_PASSWORD`、`TTS_DB_NAME`）后启用基于 MySQL 的 `/admin` 管理后台：多业务方与一次性 API Key（仅存 SHA-256 哈希，可吊销/设过期）、动态放行网址白名单、用量统计、最近请求明细、审计日志和数据库状态。首次启动且管理员表为空时，通过 `TTS_ADMIN_USER` 与 `TTS_ADMIN_PASSWORD`（至少 12 位）创建管理员；没有默认密码，建好后这两个变量可以删除。不设 `TTS_DB_HOST` 时后台整体禁用，服务行为与上面的单密钥模式完全一致。接口清单、安全边界与 CORS 规则见 [API.md](API.md)。
 
 ## 反代配置（Caddy）
 

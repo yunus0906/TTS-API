@@ -27,12 +27,15 @@ from fastapi.exception_handlers import (
     request_validation_exception_handler,
 )
 from fastapi.exceptions import RequestValidationError
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import ClientDisconnect
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import edge_tts
 from kokoro import KPipeline
+
+from admin_store import AdminError, AdminRuntime, endpoint_group, match_cors_origin
+from admin_routes import build_admin_router
 
 LOG_MAX_LINES = 1000
 LOG_MAX_CHARS = 256000
@@ -136,6 +139,9 @@ _root_logger.handlers.clear()
 _root_logger.addHandler(_ring_handler)
 
 logger = logging.getLogger("tts-api")
+
+# 管理后台运行时：未配置数据库时 enabled=False，所有旧行为保持不变。
+ADMIN_RUNTIME = AdminRuntime.from_env(logger=logger)
 
 
 def parse_max_text_length(value: str | None) -> int:
@@ -409,10 +415,79 @@ def _extract_rest_key(request_headers) -> str:
     return request_headers.get("x-api-key", "").strip()
 
 
+def _auth_enabled() -> bool:
+    if TTS_API_KEY:
+        return True
+    runtime = globals().get("ADMIN_RUNTIME")
+    return bool(runtime is not None and runtime.enabled and runtime.db_auth_enabled())
+
+
+def _resolve_api_key(provided) -> dict:
+    """解析 API Key：环境变量内置密钥优先，其次数据库密钥快照。"""
+    key = provided.strip() if isinstance(provided, str) else ""
+    if TTS_API_KEY and _key_matches(key):
+        runtime = globals().get("ADMIN_RUNTIME")
+        builtin_id = int(getattr(runtime, "builtin_client_id", 0) or 0) if runtime else 0
+        return {
+            "ok": True,
+            "client_id": builtin_id,
+            "key_id": 0,
+            "key_prefix": key[:12],
+            "source": "env",
+        }
+    runtime = globals().get("ADMIN_RUNTIME")
+    if runtime is not None and runtime.enabled:
+        result = runtime.resolve_db_key(key)
+        if result is not None:
+            return result
+    return {
+        "ok": False,
+        "status": 401,
+        "detail": "缺少或错误的 API Key",
+        "code": "invalid_api_key",
+    }
+
+
+def _set_auth_state(state: dict, result: dict | None, *, auth_ok: bool = True) -> None:
+    result = result or {}
+    state["auth_client_id"] = int(result.get("client_id") or 0)
+    state["auth_key_id"] = int(result.get("key_id") or 0)
+    state["auth_key_prefix"] = result.get("key_prefix", "") or ""
+    state["auth_ok"] = bool(auth_ok)
+
+
+def _is_admin_path(path: str) -> bool:
+    return (
+        path in ("/admin", "/admin.html")
+        or path == "/api/admin"
+        or path.startswith("/api/admin/")
+    )
+
+
+def _effective_cors_patterns() -> list[str]:
+    runtime = globals().get("ADMIN_RUNTIME")
+    if runtime is not None and runtime.enabled:
+        snap = runtime.cors_snapshot()
+        if snap.get("source") == "db":
+            return list(snap.get("patterns") or [])
+    return list(CORS_ALLOW_ORIGINS)
+
+
+def _should_track_http_path(path: str) -> bool:
+    if not path:
+        return False
+    if path in ("/", "/api", "/index.html", "/admin", "/admin.html", "/favicon.ico"):
+        return False
+    if path.startswith("/static/") or _is_admin_path(path):
+        return False
+    return path.startswith("/api/") or path == "/v1" or path.startswith("/v1/") or path.startswith("/ws/")
+
+
 def _redact_log_line(line: str) -> str:
     line = re.sub(r"(Authorization:\s*Bearer\s+)\S+", r"\1[REDACTED]", line, flags=re.I)
     line = re.sub(r"(X-API-Key:\s*)\S+", r"\1[REDACTED]", line, flags=re.I)
-    line = re.sub(r"([?&]key=)[^&\s]+", r"\1[REDACTED]", line, flags=re.I)
+    line = re.sub(r"(^|[?&\s])(key=)[^&\s]+", r"\1\2[REDACTED]", line, flags=re.I)
+    line = re.sub(r"(tts_admin=)[^;\s]+", r"\1[REDACTED]", line, flags=re.I)
     return re.sub(r"(TTS_API_KEY=)\S+", r"\1[REDACTED]", line, flags=re.I)
 
 
@@ -443,11 +518,41 @@ def _request_id_for_request(request: Request) -> str:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    await startup()
-    yield
+    runtime = globals().get("ADMIN_RUNTIME")
+    if runtime is not None and runtime.enabled:
+        await asyncio.to_thread(runtime.start)
+    try:
+        await startup()
+        yield
+    finally:
+        if runtime is not None and runtime.enabled:
+            await asyncio.to_thread(runtime.stop)
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def _admin_env_cors_origins() -> list[str]:
+    return list(CORS_ALLOW_ORIGINS)
+
+
+def _admin_log_lines() -> list[str]:
+    lines = list(_ring_handler.buffer)
+    return [_redact_log_line(_sanitize_log_line(line)) for line in lines]
+
+
+app.include_router(
+    build_admin_router(
+        lambda: globals().get("ADMIN_RUNTIME"),
+        env_cors_provider=_admin_env_cors_origins,
+        log_lines_provider=_admin_log_lines,
+    )
+)
+
+
+@app.exception_handler(AdminError)
+async def _admin_error_handler(_request: Request, exc: AdminError):
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
 
 class _RequestBodyTooLarge(Exception):
@@ -525,6 +630,137 @@ class RequestBodyLimitMiddleware:
         await response(scope, receive, send)
 
 
+class DynamicCorsMiddleware:
+    """纯 ASGI 动态 CORS：按内存快照匹配来源，预检与普通请求统一处理。"""
+
+    ALLOW_METHODS = "DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT"
+
+    def __init__(self, asgi_app):
+        self.app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        origin = headers.get("origin")
+        if not origin:
+            await self.app(scope, receive, send)
+            return
+        patterns = _effective_cors_patterns()
+        allowed, matched = match_cors_origin(origin, patterns)
+        method = scope.get("method", "GET")
+        requested_method = headers.get("access-control-request-method")
+        if method == "OPTIONS" and requested_method is not None:
+            if not allowed:
+                response = Response(
+                    status_code=400,
+                    content=b"Disallowed CORS origin",
+                    media_type="text/plain",
+                )
+                await response(scope, receive, send)
+                return
+            allow_origin = "*" if matched == "*" else origin
+            requested_headers = headers.get("access-control-request-headers")
+            response_headers = {
+                "Access-Control-Allow-Methods": self.ALLOW_METHODS,
+                "Access-Control-Max-Age": "600",
+                "Access-Control-Allow-Origin": allow_origin,
+                "Access-Control-Allow-Headers": requested_headers or "*",
+                "Vary": "Origin",
+            }
+            response = Response(status_code=200, headers=response_headers)
+            await response(scope, receive, send)
+            return
+        if not allowed:
+            await self.app(scope, receive, send)
+            return
+        allow_origin = "*" if matched == "*" else origin
+
+        async def send_with_cors(message):
+            if message["type"] == "http.response.start":
+                message = {**message, "headers": list(message.get("headers", []))}
+                response_headers = MutableHeaders(scope=message)
+                if "access-control-allow-origin" not in response_headers:
+                    response_headers.append("Access-Control-Allow-Origin", allow_origin)
+                if "vary" not in response_headers:
+                    response_headers.append("Vary", "Origin")
+            await send(message)
+
+        await self.app(scope, receive, send_with_cors)
+
+
+class UsageMiddleware:
+    """统计所有业务 HTTP 请求的请求量 / 失败 / 拒绝 / 字符数（内存缓冲）。"""
+
+    def __init__(self, asgi_app):
+        self.app = asgi_app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path", "")
+        runtime = globals().get("ADMIN_RUNTIME")
+        if (
+            runtime is None
+            or not runtime.enabled
+            or not _should_track_http_path(path)
+        ):
+            await self.app(scope, receive, send)
+            return
+        started = time.monotonic()
+        status_code = 0
+        state = scope.setdefault("state", {})
+        headers = Headers(scope=scope)
+        failed = False
+
+        async def send_with_status(message):
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = int(message["status"])
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_status)
+        except Exception:
+            failed = True
+            if not status_code:
+                status_code = 500
+            raise
+        finally:
+            if status_code == 0 and failed:
+                status_code = 500
+            if status_code:
+                try:
+                    client_id = int(state.get("auth_client_id") or 0)
+                    denied = status_code in (401, 403)
+                    client = scope.get("client") or (None, None)
+                    runtime.record_usage(
+                        client_id=client_id,
+                        endpoint=endpoint_group(path),
+                        engine=state.get("usage_engine", "") or "",
+                        requests=1,
+                        errors=1 if status_code >= 500 else 0,
+                        denied=1 if denied else 0,
+                        text_chars=int(state.get("usage_chars") or 0),
+                        key_id=int(state.get("auth_key_id") or 0),
+                        key_prefix=state.get("auth_key_prefix", "") or "",
+                        status_code=status_code,
+                        duration_ms=int((time.monotonic() - started) * 1000),
+                        request_id=state.get("request_id")
+                        or _request_id_from_header(headers.get("x-request-id")),
+                        ip=(client[0] or "") if isinstance(client, (tuple, list)) else "",
+                        origin=headers.get("origin", "") or "",
+                        user_agent=(headers.get("user-agent", "") or "")[:255],
+                        auth_ok=not denied,
+                        record_event=True,
+                        update_activity=True,
+                    )
+                except Exception:
+                    pass
+
+
 class ApiKeyMiddleware:
     """纯 ASGI 鉴权；保持断连取消语义，不经 BaseHTTPMiddleware 改写为 500。"""
 
@@ -538,51 +774,92 @@ class ApiKeyMiddleware:
 
         request = Request(scope, receive)
         path = scope.get("path", "")
+        state = scope.setdefault("state", {})
+
+        # 管理端页面与接口完全跳过业务鉴权，由管理员会话独立把关。
+        if _is_admin_path(path):
+            await self.app(scope, receive, send)
+            return
+
+        headers = request.headers
+
         if _is_v1_path(path):
-            request_id = _request_id_from_header(
-                request.headers.get("x-request-id")
-            )
-            scope.setdefault("state", {})["request_id"] = request_id
-            if TTS_API_KEY and not _key_matches(
-                _extract_rest_key(request.headers)
-            ):
-                response = JSONResponse(
-                    status_code=401,
-                    content=_openai_error_body(
-                        "Missing or invalid API key",
-                        "invalid_request_error",
-                        "invalid_api_key",
-                    ),
-                    headers={"X-Request-ID": request_id},
-                )
-                await response(scope, receive, send)
-                return
+            request_id = _request_id_from_header(headers.get("x-request-id"))
+            state["request_id"] = request_id
+            if _auth_enabled():
+                result = _resolve_api_key(_extract_rest_key(headers))
+                if not result["ok"]:
+                    status_code = int(result.get("status") or 401)
+                    message = (
+                        "Missing or invalid API key"
+                        if status_code == 401
+                        else result.get("detail") or "Forbidden"
+                    )
+                    response = JSONResponse(
+                        status_code=status_code,
+                        content=_openai_error_body(
+                            message,
+                            "invalid_request_error",
+                            result.get("code")
+                            or ("invalid_api_key" if status_code == 401 else "forbidden"),
+                        ),
+                        headers={"X-Request-ID": request_id},
+                    )
+                    await response(scope, receive, send)
+                    return
+                _set_auth_state(state, result)
             await self.app(scope, receive, send)
             return
 
         # 日志包含诊断信息，配置 key 时必须在路由/query 校验前强鉴权，且不吃同源豁免。
         if path == "/api/logs":
-            if TTS_API_KEY and not _key_matches(
-                _extract_rest_key(request.headers)
-            ):
-                response = JSONResponse(
-                    status_code=401,
-                    content={"detail": "缺少或错误的 API Key"},
-                )
-                await response(scope, receive, send)
-                return
+            if _auth_enabled():
+                result = _resolve_api_key(_extract_rest_key(headers))
+                if not result["ok"]:
+                    response = JSONResponse(
+                        status_code=int(result.get("status") or 401),
+                        content={"detail": result.get("detail") or "缺少或错误的 API Key"},
+                    )
+                    await response(scope, receive, send)
+                    return
+                _set_auth_state(state, result)
             await self.app(scope, receive, send)
             return
 
         # /api/auth 保留端点级探测语义，不把错误 key 改成通用 401 body。
+        if _is_legacy_api_path(path):
+            if not _auth_enabled() or path in _AUTH_EXEMPT_PATHS:
+                await self.app(scope, receive, send)
+                return
+            result = _resolve_api_key(_extract_rest_key(headers))
+            if result["ok"]:
+                _set_auth_state(state, result)
+                await self.app(scope, receive, send)
+                return
+            if path != "/api/auth" and _is_same_origin(headers):
+                _set_auth_state(state, None, auth_ok=True)
+                await self.app(scope, receive, send)
+                return
+            if path == "/api/auth":
+                await self.app(scope, receive, send)
+                return
+            response = JSONResponse(
+                status_code=int(result.get("status") or 401),
+                content={"detail": result.get("detail") or "缺少或错误的 API Key"},
+            )
+            await response(scope, receive, send)
+            return
+
         authorized = (
-            path == "/api/auth"
-            or not TTS_API_KEY
+            not _auth_enabled()
             or path in _AUTH_EXEMPT_PATHS
-            or _key_matches(_extract_rest_key(request.headers))
-            or _is_same_origin(request.headers)
+            or _resolve_api_key(_extract_rest_key(headers)).get("ok")
+            or _is_same_origin(headers)
         )
         if authorized:
+            result = _resolve_api_key(_extract_rest_key(headers))
+            if result.get("ok"):
+                _set_auth_state(state, result)
             await self.app(scope, receive, send)
             return
 
@@ -739,15 +1016,11 @@ app.add_middleware(_HttpDisconnectMiddleware)
 app.add_middleware(OpenAIUnhandledErrorMiddleware)
 app.add_middleware(ResponseWriteTimeoutMiddleware)
 
-
-# CORS 必须在鉴权中间件之后添加(Starlette 中间件后加者位于外层)，
+# 用量采集位于业务鉴权外层，能观测到 401/403/5xx 与全部业务请求。
+app.add_middleware(UsageMiddleware)
+# 动态 CORS 必须在鉴权中间件之后添加(Starlette 中间件后加者位于外层)，
 # 确保 401 响应也带跨域头，浏览器扩展等跨域客户端才能读到状态码而非被 CORS 拦截。
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=CORS_ALLOW_ORIGINS,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+app.add_middleware(DynamicCorsMiddleware)
 # 位于 CORS 外层，确保旧 /api 的路由、鉴权、校验与 CORS 前置响应均可关联。
 app.add_middleware(LegacyApiRequestIdMiddleware)
 
@@ -814,10 +1087,21 @@ def _openai_http_exception(
 
 
 def _require_v1_api_key(request: Request) -> None:
-    if TTS_API_KEY and not _key_matches(_extract_rest_key(request.headers)):
+    if not _auth_enabled():
+        return
+    result = _resolve_api_key(_extract_rest_key(request.headers))
+    if not result.get("ok"):
+        status_code = int(result.get("status") or 401)
+        message = (
+            "Missing or invalid API key"
+            if status_code == 401
+            else result.get("detail") or "Forbidden"
+        )
         raise _openai_http_exception(
-            401,
-            "Missing or invalid API key",
+            status_code,
+            message,
+            code=result.get("code")
+            or ("invalid_api_key" if status_code == 401 else "forbidden"),
             headers={"X-Request-ID": _request_id_for_request(request)},
         )
 
@@ -903,23 +1187,48 @@ async def api_docs():
         media_type="text/html; charset=utf-8"
     )
 
+
+@app.get("/admin")
+@app.get("/admin.html")
+async def admin_page():
+    # 管理后台单页：静态资源不走业务鉴权；接口由 /api/admin/* 独立会话把关。
+    return FileResponse(
+        os.path.join(BASE_DIR, "admin.html"),
+        media_type="text/html; charset=utf-8",
+    )
+
+
 @app.get("/api/auth")
 async def api_auth(request: Request):
     # 密钥探测端点：始终校验密钥本身(不走同源豁免)，供 api.html 测试器与 CRX 验证密钥有效性。
     # 未配置密钥 = 服务开放，任意请求视为已授权。
-    if not TTS_API_KEY:
+    if not _auth_enabled():
         return {"auth": "disabled", "authorized": True}
-    if _key_matches(_extract_rest_key(request.headers)):
+    result = _resolve_api_key(_extract_rest_key(request.headers))
+    if result.get("ok"):
+        _set_auth_state(request.scope.setdefault("state", {}), result)
         return {"auth": "enabled", "authorized": True}
-    return JSONResponse(status_code=401, content={"auth": "enabled", "authorized": False,
-                                                   "detail": "缺少或错误的 API Key"})
+    status_code = int(result.get("status") or 401)
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            "auth": "enabled",
+            "authorized": False,
+            "detail": result.get("detail") or "缺少或错误的 API Key",
+        },
+    )
 
 
 @app.get("/api/logs")
 async def api_logs(request: Request, limit: int = Query(default=100, ge=1, le=LOG_MAX_LINES)):
     # 诊断日志可能包含异常栈、请求路径或上游错误。配置 key 时必须真实校验，不能吃同源免密。
-    if TTS_API_KEY and not _key_matches(_extract_rest_key(request.headers)):
-        return JSONResponse(status_code=401, content={"detail": "缺少或错误的 API Key"})
+    if _auth_enabled():
+        result = _resolve_api_key(_extract_rest_key(request.headers))
+        if not result.get("ok"):
+            return JSONResponse(
+                status_code=int(result.get("status") or 401),
+                content={"detail": result.get("detail") or "缺少或错误的 API Key"},
+            )
     lines = list(_ring_handler.buffer)
     return {
         "limit": limit,
@@ -2971,6 +3280,8 @@ async def api_tts(req: TTSRequest, request: Request, download: bool = False):
                        request_id, req.engine, req.voice, exc.status_code, exc.detail)
         exc.headers = {**(exc.headers or {}), "X-Request-ID": request_id}
         raise
+    request.state.usage_engine = req.engine
+    request.state.usage_chars = len(cleaned)
     # 预检成功后、返回 StreamingResponse 前若出岔子，生成器可能永不迭代 → finally 不触发。
     # 不把资源回收责任外包给框架驱动行为，此处自兜底：构造响应失败即就地回收 proc/feed_task。
     try:
@@ -3107,6 +3418,8 @@ async def openai_audio_speech(req: OpenAISpeechRequest, request: Request):
             "synthesis failed",
             headers={"X-Request-ID": request_id},
         ) from None
+    request.state.usage_engine = engine
+    request.state.usage_chars = len(cleaned)
     try:
         format_spec = OPENAI_AUDIO_FORMATS[fmt]
         return _Mp3StreamingResponse(
@@ -3210,6 +3523,8 @@ async def api_voice_preview(
     except HTTPException as exc:
         exc.headers = {**(exc.headers or {}), "X-Request-ID": request_id}
         raise
+    request.state.usage_engine = engine
+    request.state.usage_chars = len(text)
     try:
         return _Mp3StreamingResponse(
             proc,
@@ -3515,11 +3830,40 @@ async def ws_tts(ws: WebSocket):
     # 外部客户端(如 CRX)浏览器无法为 WS 设自定义头，改用 ?key= 查询参数。未配置密钥 = 完全开放。
     # 校验失败以 1008(Policy Violation)在 accept 前拒绝握手。
     provided_key = ws.query_params.get("key", "").strip()
-    if (
-        TTS_API_KEY
-        and not _key_matches(provided_key)
-        and not _is_same_origin(ws.headers)
-    ):
+    ws_client_id = 0
+    ws_key_id = 0
+    ws_key_prefix = ""
+    ws_runtime = globals().get("ADMIN_RUNTIME")
+    ws_ip = ws.client.host if getattr(ws, "client", None) else ""
+    ws_origin = ws.headers.get("origin", "") or ""
+    ws_ua = ws.headers.get("user-agent", "") or ""
+    auth_failed = False
+    if _auth_enabled():
+        result = _resolve_api_key(provided_key)
+        if result.get("ok"):
+            ws_client_id = int(result.get("client_id") or 0)
+            ws_key_id = int(result.get("key_id") or 0)
+            ws_key_prefix = result.get("key_prefix", "") or ""
+        elif not _is_same_origin(ws.headers):
+            auth_failed = True
+    if auth_failed:
+        if ws_runtime is not None and ws_runtime.enabled:
+            try:
+                ws_runtime.record_usage(
+                    client_id=0,
+                    endpoint="ws",
+                    requests=1,
+                    denied=1,
+                    status_code=403,
+                    request_id="",
+                    ip=ws_ip,
+                    origin=ws_origin,
+                    user_agent=ws_ua,
+                    auth_ok=False,
+                    update_activity=False,
+                )
+            except Exception:
+                pass
         # close 失败(传输已死)没有可恢复动作:吞掉按断连收尾,不让异常穿透 ASGI 层。
         try:
             await ws.close(code=1008)
@@ -3527,6 +3871,23 @@ async def ws_tts(ws: WebSocket):
             pass
         return
     await ws.accept()
+    if ws_runtime is not None and ws_runtime.enabled:
+        try:
+            ws_runtime.record_usage(
+                client_id=ws_client_id,
+                endpoint="ws",
+                requests=1,
+                status_code=101,
+                key_id=ws_key_id,
+                key_prefix=ws_key_prefix,
+                ip=ws_ip,
+                origin=ws_origin,
+                user_agent=ws_ua,
+                auth_ok=True,
+                update_activity=True,
+            )
+        except Exception:
+            pass
 
     queue = asyncio.Queue(maxsize=32)
     # sender 跨请求存活，需要一个句柄去中止"当前"正在跑的合成。用可变容器而非闭包捕获
@@ -3659,6 +4020,25 @@ async def ws_tts(ws: WebSocket):
 
             if not await _send_control({"type": "start"}):
                 raise WebSocketDisconnect(1000)
+            if ws_runtime is not None and ws_runtime.enabled:
+                try:
+                    ws_runtime.record_usage(
+                        client_id=ws_client_id,
+                        endpoint="ws",
+                        engine=engine,
+                        requests=0,
+                        text_chars=len(text),
+                        key_id=ws_key_id,
+                        key_prefix=ws_key_prefix,
+                        ip=ws_ip,
+                        origin=ws_origin,
+                        user_agent=ws_ua,
+                        auth_ok=True,
+                        record_event=False,
+                        update_activity=False,
+                    )
+                except Exception:
+                    pass
 
             # reader 任务独占 ws.receive：合成期间监听客户端。收到任何消息(停止/新请求)
             # 或断连都立即置位 cancel_event，让合成循环中止，避免"停止后仍满载合成"。

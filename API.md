@@ -43,6 +43,18 @@ Rejected requests return `401` (REST) or WebSocket close code `1008` (handshake)
 | `TTS_MAX_REQUEST_BODY_BYTES` | `1048576` | Maximum HTTP request-body bytes, enforced for both `Content-Length` and chunked bodies before JSON validation completes. |
 | `TTS_RESPONSE_WRITE_TIMEOUT_SECONDS` | `30` | Timeout for each HTTP response-body write to a slow client, and for each WebSocket control/data frame send. `0` disables this guard. Request-owner cancellation also cancels and awaits any pending child write before synthesis cleanup unwinds. With `0`, a half-open WebSocket client (alive but never reading) can stall the sender and the full output queue indefinitely, pinning the handler and its held synthesis slot — keep this non-zero on untrusted networks. |
 | `KOKORO_MAX_UNIT_CHARS` | `2000` | Maximum characters in one internal Kokoro inference fragment. Longer accepted units are split in order without adding WebSocket `seg` events; hard splits may affect prosody. |
+| `TTS_DB_HOST` | empty | MySQL host for the optional admin console. Empty disables all database features; behavior is identical to the legacy single-key mode. |
+| `TTS_DB_PORT` | `3306` | MySQL port. |
+| `TTS_DB_USER` | `tts_admin` | MySQL account. |
+| `TTS_DB_PASSWORD` | empty | MySQL password (never logged). |
+| `TTS_DB_NAME` | `tts_admin` | MySQL database name; schema is created on first start. |
+| `TTS_DB_POOL_SIZE` | `5` | MySQL connection pool size. |
+| `TTS_DB_CONNECT_TIMEOUT` | `3` | Connect timeout in seconds; kept short so an unreachable database never blocks startup or requests. |
+| `TTS_ADMIN_USER` | empty | Initial administrator username; used only when `admin_users` is empty. |
+| `TTS_ADMIN_PASSWORD` | empty | Initial administrator password (at least 12 characters); used only for first-run bootstrap and may be removed afterwards. |
+| `TTS_ADMIN_COOKIE_SECURE` | `0` | Set to `1` behind HTTPS so the admin session cookie carries `Secure`. |
+| `TTS_ADMIN_EVENTS_ENABLED` | `1` | Record per-request rows in `request_events` for the recent-requests view. Text itself is never stored. |
+| `TTS_ADMIN_SNAPSHOT_TTL_SECONDS` | `10` | Background refresh interval for the key/CORS snapshot; local writes refresh it immediately. |
 
 Kokoro currently runs with CPU-only PyTorch wheels in this project. The Docker image and dependency lock do not enable GPU acceleration.
 
@@ -411,6 +423,41 @@ The server automatically strips Markdown formatting (code blocks, inline code, i
 An asterisk is inherently ambiguous in plain text, so the server uses a narrow, deterministic rule rather than attempting full Markdown parsing: complete ASCII `**` power chains (for example `2**8**2`) and complete Unicode letter/number `*` multiplication chains (for example `α*β*γ`, including `中文*加粗*中文`) remain literal. CJK-adjacent `**` is treated as Markdown and unwrapped (for example `中文**加粗**中文` becomes `中文加粗中文`). A mixed or incomplete `**` chain is also handled as Markdown as a whole; the service never preserves only one delimiter from that chain.
 
 On the legacy `/api/tts` and `/ws/tts` surfaces, Kokoro applies per-voice language filtering as a fallback: Chinese voices (`zf_*`/`zm_*`) strip all English letters before synthesis, while English voices (`af_*`/`am_*`) strip all CJK characters. Because each Kokoro pipeline is monolingual and mispronounces the other language, this fallback avoids garbled output. For mixed Chinese/English text, use Auto mode in the UI to route each segment to the matching voice. `/v1/audio/speech` is stricter: it rejects a Kokoro language mismatch with `422` before synthesis instead of silently returning partial audio.
+
+---
+
+## Admin console and dynamic CORS
+
+When `TTS_DB_HOST` is set, the service enables an optional MySQL-backed admin console at `/admin` (plain HTML/JS, no build step). When it is unset, `/admin` explains that no database is configured and every legacy behavior stays unchanged; `TTS_API_KEY` remains the only credential.
+
+### Credentials and sessions
+
+- **Two separate credential systems**: business API keys (environment `TTS_API_KEY` or keys issued in the console) cannot access `/api/admin/*`, and the admin session cookie cannot satisfy business API authentication. `/admin` and `/api/admin/*` are excluded from the business key middleware and guarded only by the admin session.
+- **Admin login**: `POST /api/admin/login` with JSON `{"username", "password"}` verifies a PBKDF2-HMAC-SHA256 hash (600,000 iterations, per-user salt) stored in `admin_users`, then sets `Set-Cookie: tts_admin=<token>; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200` (adds `Secure` when `TTS_ADMIN_COOKIE_SECURE=1`). Failed logins are counted per username/IP; after 5 consecutive failures the login is locked for 15 minutes (`429`). Login attempts never write passwords to logs or audit rows.
+- **Write protection**: admin write requests (`POST`/`PATCH`/`DELETE`) must use `Content-Type: application/json` and, when an `Origin` header is present, it must match the request host; otherwise `403`. `POST /api/admin/login` is the only route reachable without a session.
+- **Business keys managed in the console**: only the SHA-256 hash and a display prefix are stored. The plaintext key is returned exactly once at creation. A key can be revoked (subsequent calls return `403` with `api_key_revoked`), expire (`403` `api_key_expired`), or belong to a disabled client (`403` `client_disabled`). After a local write the in-memory snapshot refreshes immediately; other processes converge within `TTS_ADMIN_SNAPSHOT_TTL_SECONDS`.
+- **Bootstrap**: on first start with an empty `admin_users` and `TTS_ADMIN_USER` + `TTS_ADMIN_PASSWORD` (at least 12 characters), the administrator is created and an `admin.bootstrap` audit row is written. There is no default password; if no administrator exists, `/api/admin/login` returns `503`. The password and user variables may be removed after bootstrap.
+- **Resilience**: if MySQL is unreachable, startup still succeeds (synthesis and auth continue with the last loaded snapshot or `TTS_API_KEY`), flushes are buffered and retried, and the console reports the database as unavailable with `503`. Short database outages therefore do not interrupt synthesis.
+
+### `/api/admin/*` endpoints
+
+All routes return JSON and, except for `login`, require a valid admin session (`401` otherwise). The page polls a few read endpoints; the interactive console at `/admin` is the primary interface.
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/admin/login`, `POST /api/admin/logout`, `GET /api/admin/me` | Session lifecycle |
+| `GET /api/admin/overview?days=7` | Totals, daily request/error/denied series, top clients/engines/endpoints |
+| `GET/POST /api/admin/clients`, `PATCH /api/admin/clients/{id}`, `GET /api/admin/clients/{id}/usage?days=7` | Business clients (the built-in `TTS_API_KEY` client is read-only) |
+| `GET/POST /api/admin/clients/{id}/keys`, `POST /api/admin/keys/{id}/revoke` | Issue one-time keys and revoke them |
+| `GET/POST /api/admin/cors-origins`, `PATCH/DELETE /api/admin/cors-origins/{id}`, `POST /api/admin/cors-origins/test` | Dynamic CORS whitelist and match preview |
+| `GET /api/admin/requests`, `GET /api/admin/audit-logs`, `GET /api/admin/logs` | Recent request events, audit trail, and redacted in-memory log lines |
+| `GET /api/admin/system/status` | Database state, snapshot freshness, buffer counts |
+
+### Dynamic CORS
+
+- **Activation**: while the `cors_origins` table has never been written, CORS uses `TTS_CORS_ALLOW_ORIGINS` exactly as before. Creating the first whitelist entry marks the database as the source of truth (`TTS_CORS_ALLOW_ORIGINS` is then ignored while the snapshot is fresh, and is used only as a fallback if the database is unavailable before any snapshot was loaded). Deleting every row keeps the database in control until the setting is cleared by a DBA; the console reports the active source and effective patterns.
+- **Pattern syntax**: `*` (allow any origin), an exact origin such as `https://app.example.com` (scheme and non-default port must match; trailing slash is dropped), or `https://*.example.com` to allow any subdomain of `example.com`. Paths, queries, fragments, and userinfo are rejected. Wildcards match subdomains only, never the bare apex domain and never a different scheme or port.
+- **Responses**: a matching CORS preflight (`OPTIONS` with `Access-Control-Request-Method`) returns `200` with `Access-Control-Allow-Origin` set to the specific request origin (or `*` only when the rule is `*`), `Access-Control-Allow-Methods: DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT`, `Access-Control-Max-Age: 600`, and `Vary: Origin`. A non-matching preflight returns `400` with no CORS headers. For ordinary requests, `Access-Control-Allow-Origin` and `Vary: Origin` are added only when the origin matches, including on `401`/`403` auth failures so browsers can read the error. Whitelisting is not an access-control mechanism: every business endpoint still enforces its own API key.
 
 ---
 
