@@ -63,6 +63,7 @@
         <p class="doc-side-title" data-i18n="tocTitle">目录</p>
         <nav class="toc" aria-label="文档目录">
             <a href="#auth" data-i18n="tocAuth">鉴权密钥</a>
+            <a href="#cors" data-i18n="tocCors">放行网址</a>
             <a href="#health" data-i18n="tocHealth">健康检查</a>
             <a href="#auth-probe" data-i18n="tocAuthProbe">密钥探测</a>
             <a href="#logs" data-i18n="tocLogs">日志</a>
@@ -72,7 +73,6 @@
             <a href="#openai" data-i18n="tocOpenAI">OpenAI 兼容层</a>
             <a href="#ws" data-i18n="tocWs">WebSocket 合成</a>
             <a href="#format" data-i18n="tocFormat">音频格式</a>
-            <a href="#static" data-i18n="tocStatic">静态资源</a>
         </nav>
     </aside>
 
@@ -81,26 +81,27 @@
         <p class="sub" data-i18n="sub">流式文本转语音服务 · 24kHz 单声道 16-bit PCM · Kokoro 本机合成 / Edge 微软在线</p>
 
         <h2 id="auth" data-i18n="authTitle">鉴权密钥</h2>
-        <p data-i18n-html="authIntro">本服务<strong>内置 API Key 鉴权</strong>，用于让外部程序化客户端（如浏览器扩展 CRX、脚本、其他后端）合法接入。规则：</p>
+        <p data-i18n-html="authIntro">本服务<strong>内置 API Key 鉴权</strong>，用于让外部程序化客户端（如浏览器扩展、脚本、其他后端）合法接入。密钥与放行网址均在管理后台（<code>/admin</code>）管理：</p>
         <ul>
-            <li data-i18n-html="authLi1"><strong>密钥从哪来</strong>：在 <code>docker-compose.yml</code> 的 <code>TTS_API_KEY</code> 环境变量中配置，<strong>请自行改成你自己的强随机值</strong>。</li>
-            <li data-i18n-html="authLi2"><strong>未配置（留空）= 完全开放</strong>：兼容本地直连，任意请求放行。</li>
+            <li data-i18n-html="authLi1"><strong>密钥怎么来</strong>：登录 <code>/admin</code> →「业务方与密钥」，创建业务方并生成密钥。后台只保存 SHA-256 哈希与展示前缀，<strong>明文仅在创建时展示一次</strong>，请立即保存；遗失请吊销后重新创建。密钥可设置过期时间，也可随时吊销。</li>
+            <li data-i18n-html="authLi2"><strong>内置业务方</strong>：环境变量 <code>TTS_API_KEY</code> 保留为只读的内置业务方以兼容旧配置，不支持在后台为其发放或吊销数据库密钥；如需轮换请修改环境变量并重启服务。管理后台未发放任何密钥且 <code>TTS_API_KEY</code> 也未配置时 = 完全开放（兼容本地直连，任意请求放行）。</li>
             <li data-i18n-html="authLi3"><strong>仅符合条件的 UI 接口可同源免密</strong>：本文档页与主 UI（<code>/index.html</code>）可免密使用符合条件的 <code>/api</code> 路由与 WebSocket；配置密钥后，<strong><code>/api/auth</code>、<code>/api/logs</code> 与 <code>/v1/*</code> 均不使用该豁免</strong>。</li>
             <li data-i18n-html="authLi4"><strong>外部客户端需带密钥</strong>：REST 优先用请求头 <code>X-API-Key: &lt;密钥&gt;</code>（尤其适合 Caddy Basic Auth 前置场景），也支持 <code>Authorization: Bearer &lt;密钥&gt;</code>；WebSocket 浏览器无法设自定义头，用查询参数 <code>/ws/tts?key=&lt;密钥&gt;</code>。</li>
+            <li data-i18n-html="authLi5"><strong>失效状态</strong>：密钥被吊销、超过过期时间，或所属业务方被禁用后，后续请求返回 <code>403</code>（错误码分别为 <code>api_key_revoked</code>、<code>api_key_expired</code>、<code>client_disabled</code>）。</li>
         </ul>
-        <p class="hint" data-i18n="authHint">诚实边界：同源免密基于 Origin/Referer 头，非浏览器客户端可伪造。真正的网络隔离仍建议由反向代理（Caddy）兜底；此处密钥用于为外部集成提供受控接入能力。</p>
-        <pre><code id="authCode"># CRX 插件调用示例（外部客户端，需带密钥）
+        <p class="hint" data-i18n="authHint">诚实边界：同源免密基于 Origin/Referer 头，非浏览器客户端可伪造。放行网址只约束浏览器跨域读取，不是访问控制（见下方「放行网址」）。真正的网络隔离仍建议由反向代理（Caddy）兜底；此处密钥用于为外部集成提供受控接入能力。</p>
+        <pre><code id="authCode"># 外部客户端调用示例（密钥在管理后台创建）
 fetch("https://tts.example.com/api/tts", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
-    "X-API-Key": "YOUR_SECRET_KEY"
+    "X-API-Key": "YOUR_API_KEY"
   },
   body: JSON.stringify({ text: "你好", engine: "kokoro", voice: "zf_xiaoxiao", speed: 1.0 })
 });</code></pre>
         <div class="tester">
             <div class="field">
-                <label for="apiKey" data-i18n="keyLabel">测试用密钥（保存在浏览器 localStorage，仅本机）</label>
+                <label for="apiKey" data-i18n="keyLabel">测试用密钥（填入管理后台发放的密钥，仅保存在本机浏览器）</label>
                 <div class="row-inline">
                     <input id="apiKey" type="password" data-i18n-ph="keyPh" placeholder="留空 = 不带鉴权（直连本地实例）" autocomplete="off" style="flex:1; min-width:200px;">
                     <button type="button" class="btn btn-sm" onclick="saveKey()" data-i18n="btnSave">保存</button>
@@ -112,6 +113,16 @@ fetch("https://tts.example.com/api/tts", {
                 <div class="out" id="outAuth"></div>
             </div>
         </div>
+
+        <h2 id="cors" data-i18n="corsTitle">放行网址</h2>
+        <p data-i18n-html="corsIntro">浏览器跨域调用（CORS）的白名单，在管理后台 <a href="/admin"><code>/admin</code></a> 的「放行网址」中维护：</p>
+        <ul>
+            <li data-i18n-html="corsLi1"><strong>生效方式</strong>：首次在管理后台写入任意一条放行网址后，白名单来源自动切换为数据库，环境变量 <code>TTS_CORS_ALLOW_ORIGINS</code> 不再生效（仅在数据库不可用且从未加载过快照时作为回退）；即使删空全部记录，仍保持数据库接管（空名单 = 不放行任何跨域来源）。</li>
+            <li data-i18n-html="corsLi2"><strong>规则写法</strong>：<code>*</code>（全部放行）；精确来源如 <code>https://app.example.com</code>（需匹配协议与非默认端口，末尾斜杠会被去掉）；通配子域如 <code>https://*.example.com</code>（仅匹配子域，不含裸域）。不支持路径、查询串、片段或用户信息。</li>
+            <li data-i18n-html="corsLi3"><strong>预检行为</strong>：命中规则的预检请求（<code>OPTIONS</code> 且带 <code>Access-Control-Request-Method</code>）返回 <code>200</code>，响应带 <code>Access-Control-Allow-Origin</code>（规则为 <code>*</code> 时返回 <code>*</code>，否则回显请求来源）、<code>Access-Control-Allow-Methods</code>、<code>Access-Control-Max-Age: 600</code> 与 <code>Vary: Origin</code>；未命中返回 <code>400</code> 且不带 CORS 头。普通请求仅在命中时附加 <code>Access-Control-Allow-Origin</code> 与 <code>Vary: Origin</code>（包括 <code>401</code>/<code>403</code> 鉴权失败响应，便于浏览器读取错误）。</li>
+            <li data-i18n-html="corsLi4"><strong>边界说明</strong>：放行网址只决定浏览器是否允许跨域读取响应，<strong>不是访问控制</strong>；删除网址不会阻止 curl、脚本或智能体直接调用，真正的门禁仍是 API Key 与反向代理。</li>
+        </ul>
+        <p class="hint" data-i18n-html="corsHint">管理后台的「放行网址」页提供「测试是否放行」，可输入任意来源即时预览是否命中规则。</p>
 
         <h2 id="health"><span class="method get">GET</span><span class="path">/</span></h2>
         <p data-i18n-html="healthDesc">健康检查，返回引擎与 <code>ffmpeg</code> 就绪状态。</p>
@@ -128,7 +139,7 @@ fetch("https://tts.example.com/api/tts", {
         </div>
 
         <h2 id="auth-probe"><span class="method get">GET</span><span class="path">/api/auth</span></h2>
-        <p data-i18n-html="probeDesc">密钥探测端点：校验携带的密钥是否有效，供客户端（如 CRX）在正式调用前验证密钥。此端点<strong>不走同源免密</strong>，即便自有页面也需带正确密钥才返回 <code>authorized: true</code>。</p>
+        <p data-i18n-html="probeDesc">密钥探测端点：校验携带的密钥是否有效，供客户端（如浏览器扩展）在正式调用前验证密钥。此端点<strong>不走同源免密</strong>，即便自有页面也需带正确密钥才返回 <code>authorized: true</code>。</p>
         <h3 data-i18n="probeResp200">响应 200 — 已授权（或服务未启用鉴权）</h3>
         <pre><code>{ "auth": "enabled", "authorized": true }
 { "auth": "disabled", "authorized": true }   // 未配置 TTS_API_KEY 时</code></pre>
@@ -320,21 +331,8 @@ fetch("https://tts.example.com/api/tts", {
         </table>
         </div>
 
-        <h2 id="static" data-i18n="staticTitle">静态资源</h2>
-        <div class="table-scroll">
-        <table>
-            <thead><tr><th data-i18n="thPath">路径</th><th data-i18n="thContent">内容</th></tr></thead>
-            <tbody>
-                <tr><td><a href="/index.html">/index.html</a></td><td data-i18n="staticUi">单页浏览器 UI</td></tr>
-                <tr><td><code>/static/style.css</code></td><td data-i18n="staticCss">样式表</td></tr>
-                <tr><td><a href="/api">/api</a></td><td data-i18n="staticDoc">本文档页</td></tr>
-                <tr><td><code>/favicon.ico</code></td><td data-i18n="staticFavicon">站点 favicon (200)</td></tr>
-            </tbody>
-        </table>
-        </div>
-
         <footer data-i18n-html="footer">
-            内置 API Key 鉴权（<code>TTS_API_KEY</code>，见上方「鉴权密钥」）；真正的网络隔离仍建议部署在 Caddy 等反向代理之后。完整参考见仓库 <code>API.md</code>。
+            API Key 与放行网址均在 <a href="/admin">管理后台</a> 管理；真正的网络隔离仍建议部署在 Caddy 等反向代理之后。
         </footer>
     </main>
 </div>
@@ -342,7 +340,7 @@ fetch("https://tts.example.com/api/tts", {
 
 <script>
 // ============================================================
-// 界面语言 —— 中/英切换，默认英文，记忆到 localStorage
+// 界面语言 —— 中/英切换，默认中文，记忆到 localStorage
 // ============================================================
 const I18N = {
     en: {
@@ -359,16 +357,25 @@ const I18N = {
         tocAuth: "Authentication", tocHealth: "Health check", tocAuthProbe: "Key probe",
         tocLogs: "Logs", tocVoices: "Voices", tocPreview: "Voice preview",
         tocTts: "REST synthesis", tocOpenAI: "OpenAI compatibility", tocWs: "WebSocket synthesis",
-        tocFormat: "Audio format", tocStatic: "Static files",
+        tocFormat: "Audio format", tocCors: "Allowed Origins",
         authTitle: "Authentication",
-        authIntro: "The service has <strong>built-in API Key authentication</strong> so external programmatic clients (browser extensions, scripts, other backends) can call it directly. Rules:",
-        authLi1: "<strong>Where the key comes from</strong>: set the <code>TTS_API_KEY</code> environment variable in <code>docker-compose.yml</code>. <strong>Change it to your own strong random value.</strong>",
-        authLi2: "<strong>Empty (unset) = fully open</strong>: any request is allowed, keeping local direct-connect usage working.",
+        authIntro: "The service has <strong>built-in API Key authentication</strong> so external programmatic clients (browser extensions, scripts, other backends) can call it directly. Keys and allowed origins are managed in the admin console (<code>/admin</code>):",
+        authLi1: "<strong>Where keys come from</strong>: sign in to <code>/admin</code> → “Clients &amp; Keys”, create a client, and generate a key. Only a SHA-256 hash and a display prefix are stored; the plaintext key is shown <strong>once</strong> at creation — save it immediately, or revoke it and create a new one if lost. Keys can have an expiry time and be revoked at any time.",
+        authLi2: "<strong>Built-in client</strong>: the <code>TTS_API_KEY</code> environment variable is preserved as a read-only built-in client for legacy setups; it cannot issue or revoke database keys in the console — to rotate it, change the variable and restart. If neither a console key nor <code>TTS_API_KEY</code> exists, authentication is disabled and everything is open (local direct connect).",
         authLi3: "<strong>Same-origin pages are exempt only for eligible UI APIs</strong>: this docs page and the main UI (<code>/index.html</code>) can use eligible <code>/api</code> routes and WebSocket without a key. <strong><code>/api/auth</code> and <code>/api/logs</code> never use this exemption; neither does <code>/v1/*</code></strong> when a key is configured.",
         authLi4: "<strong>External clients must send the key</strong>: REST uses header <code>X-API-Key: &lt;key&gt;</code> (preferred, especially behind Caddy Basic Auth) or <code>Authorization: Bearer &lt;key&gt;</code>; WebSocket cannot set custom headers in a browser, so use query parameter <code>/ws/tts?key=&lt;key&gt;</code>.",
-        authHint: "Honest boundary: same-origin exemption relies on the Origin/Referer header, which non-browser clients can forge. For real network isolation still put a reverse proxy (Caddy) in front; the key provides controlled access for external integrations.",
-        authCode: "# CRX plugin call example (external client, key required)\nfetch(\"https://tts.example.com/api/tts\", {\n  method: \"POST\",\n  headers: {\n    \"Content-Type\": \"application/json\",\n    \"X-API-Key\": \"YOUR_SECRET_KEY\"\n  },\n  body: JSON.stringify({ text: \"Hello\", engine: \"kokoro\", voice: \"zf_xiaoxiao\", speed: 1.0 })\n});",
-        keyLabel: "Test key (stored in browser localStorage, this device only)",
+        authLi5: "<strong>Inactive keys</strong>: after a key is revoked, passes its expiry time, or its client is disabled, subsequent calls return <code>403</code> (<code>api_key_revoked</code>, <code>api_key_expired</code>, <code>client_disabled</code>).",
+        authHint: "Honest boundary: same-origin exemption relies on the Origin/Referer header, which non-browser clients can forge. The allowlist only governs browser CORS reads and is not access control (see Allowed Origins below). For real network isolation still put a reverse proxy (Caddy) in front; keys provide controlled access for external integrations.",
+        authCode: "# External client call example (key issued in the admin console)\nfetch(\"https://tts.example.com/api/tts\", {\n  method: \"POST\",\n  headers: {\n    \"Content-Type\": \"application/json\",\n    \"X-API-Key\": \"YOUR_API_KEY\"\n  },\n  body: JSON.stringify({ text: \"Hello\", engine: \"kokoro\", voice: \"zf_xiaoxiao\", speed: 1.0 })\n});",
+        tocCors: "Allowed Origins",
+        corsTitle: "Allowed Origins",
+        corsIntro: "Browser cross-origin (CORS) allowlist, maintained in the admin console at <a href=\"/admin\"><code>/admin</code></a> under “Allowed Origins”:",
+        corsLi1: "<strong>Activation</strong>: after the first allowlist entry is written in the admin console, the allowlist source switches to the database and <code>TTS_CORS_ALLOW_ORIGINS</code> is ignored (it is used only as a fallback when the database is unavailable and no snapshot was ever loaded). Even if every row is deleted, the database stays in control (an empty list allows no cross-origin source).",
+        corsLi2: "<strong>Pattern syntax</strong>: <code>*</code> (allow all); an exact origin such as <code>https://app.example.com</code> (scheme and non-default port must match; a trailing slash is dropped); or a wildcard subdomain such as <code>https://*.example.com</code> (matches subdomains only, never the bare apex). Paths, queries, fragments, and userinfo are rejected.",
+        corsLi3: "<strong>Preflight behavior</strong>: a matching preflight request (<code>OPTIONS</code> with <code>Access-Control-Request-Method</code>) returns <code>200</code> with <code>Access-Control-Allow-Origin</code> (the specific request origin, or <code>*</code> only when the rule is <code>*</code>), <code>Access-Control-Allow-Methods</code>, <code>Access-Control-Max-Age: 600</code>, and <code>Vary: Origin</code>; a non-matching preflight returns <code>400</code> with no CORS headers. Ordinary requests get <code>Access-Control-Allow-Origin</code> and <code>Vary: Origin</code> only on a match, including on <code>401</code>/<code>403</code> auth failures so browsers can read the error.",
+        corsLi4: "<strong>Boundary</strong>: the allowlist only decides whether a browser may read a cross-origin response — it is <strong>not access control</strong>. Removing an origin does not stop curl, scripts, or agents from calling directly; the real gate is the API key plus a reverse proxy.",
+        corsHint: "The “Allowed Origins” page in the admin console provides a “Test whether allowed” action that previews whether any origin matches a rule.",
+        keyLabel: "Test key (paste a key issued in the admin console; stored only in this browser's localStorage)",
         keyPh: "Empty = no auth (direct local instance)",
         btnSave: "Save", btnClear: "Clear", btnShowHide: "Show/Hide", btnVerify: "Verify key",
         btnSend: "Send request", btnSendPlay: "Send request and play", btnWsConnect: "Connect, synthesize and play",
@@ -377,11 +384,11 @@ const I18N = {
         healthResp200: "Response 200 — engine ready",
         healthResp503: "Response 503 — engine starting",
         healthRespFfmpeg: "Response 503 — ffmpeg missing",
-        probeDesc: "Key-probe endpoint: verifies whether the supplied key is valid, so a client (e.g. a CRX extension) can check credentials before real calls. This endpoint <strong>does not honor same-origin exemption</strong> — even the bundled pages must send a correct key to get <code>authorized: true</code>.",
+        probeDesc: "Key-probe endpoint: verifies whether the supplied key is valid, so a client (e.g. a browser extension) can check credentials before real calls. This endpoint <strong>does not honor same-origin exemption</strong> — even the bundled pages must send a correct key to get <code>authorized: true</code>.",
         probeResp200: "Response 200 — authorized (or auth disabled)",
         probeResp401: "Response 401 — key missing or wrong",
         probeHint: "Use the \"Verify key\" button in the Authentication section above to test this endpoint.",
-        logsDesc: "Diagnostic log endpoint for the in-memory ring buffer. It is not same-origin exempt; when <code>TTS_API_KEY</code> is configured, send a valid key with <code>X-API-Key</code> or <code>Authorization: Bearer</code>.",
+        logsDesc: "Diagnostic log endpoint for the in-memory ring buffer. It is not same-origin exempt; with authentication enabled (a console-issued key or <code>TTS_API_KEY</code>), send a valid key with <code>X-API-Key</code> or <code>Authorization: Bearer</code>.",
         voicesDesc: "List all available voices for both engines. Edge voices are fetched live from Microsoft and cached for the configured TTL.",
         voicesUiNote: "The API returns Microsoft’s full Edge catalog. The Web UI filters Edge voices to <code>zh-CN</code>, <code>zh-CN-liaoning</code>, <code>zh-CN-shaanxi</code>, <code>zh-HK</code>, <code>zh-TW</code>, <code>en-US</code>, <code>en-GB</code>. Dialect locales appear in the Chinese dropdown with a dialect tag. ShortNames are owned by Microsoft; renamed or delisted voices disappear with no local fallback catalog.",
         previewDesc: "Synthesize a short built-in voice preview. Query parameters: <code>engine</code> (<code>kokoro</code> or <code>edge</code>), <code>voice</code>, and <code>speed</code> (<code>0.5</code>–<code>3.0</code>). The response is <code>audio/mpeg</code> with <code>Content-Disposition: inline</code>.",
@@ -389,7 +396,6 @@ const I18N = {
         ttsReqBody: "Request body",
         thField: "Field", thType: "Type", thDefault: "Default", thDesc: "Description",
         thStatus: "Status", thMessage: "Message", thParam: "Parameter", thValue: "Value",
-        thPath: "Path", thContent: "Content",
         ttsFieldText: "Input text (required, non-empty; max length from <code>MAX_TEXT_LENGTH</code>, default <code>100000</code>)",
         ttsFieldEngine: "<code>\"kokoro\"</code> (on-device) or <code>\"edge\"</code> (Microsoft cloud)",
         ttsFieldVoice: "Voice ID from <code>/api/voices</code>",
@@ -408,7 +414,7 @@ const I18N = {
         ttsResp504: "Synthesis timed out before audio was ready",
         ttsDownloadLabel: "Download as attachment",
         openaiDesc: "OpenAI-compatible binary speech endpoint for SDKs and agents such as Hermes and OpenClaw. Set the client base URL to <code>http://&lt;host&gt;:8880/v1</code>.",
-        openaiAuth: "<strong>Authentication</strong>: when <code>TTS_API_KEY</code> is configured, send Bearer or <code>X-API-Key</code>; forged same-origin headers never bypass <code>/v1</code>.",
+        openaiAuth: "<strong>Authentication</strong>: with authentication enabled (a console-issued key or <code>TTS_API_KEY</code>), send Bearer or <code>X-API-Key</code>; forged same-origin headers never bypass <code>/v1</code>.",
         openaiFormats: "<strong>Formats</strong>: <code>mp3</code>, <code>opus</code>, <code>aac</code>, <code>flac</code>, <code>wav</code>, and raw 24 kHz mono s16le <code>pcm</code>. MIME and filename extension follow the requested format.",
         openaiVoices: "<strong>Voices</strong>: real IDs for the selected model (Edge/Kokoro), or seven aliases including <code>coral</code>. A Kokoro ID requires <code>model:&quot;kokoro&quot;</code>. <code>alloy</code>/<code>coral</code> use adult Edge voice Ava; real Ana remains selectable by ID.",
         openaiKokoroScripts: "<strong>Kokoro scripts</strong>: English voices allow Latin letters and Chinese voices allow Han letters; other Unicode letter scripts return <code>422</code> before synthesis. Numbers, punctuation, whitespace, and combining marks are neutral.",
@@ -438,10 +444,7 @@ const I18N = {
         fmtSampleRate: "Sample rate", fmtChannels: "Channels", fmtMono: "mono (1)",
         fmtBitDepth: "Bit depth",
         fmtBitDepthVal: "<strong>16-bit signed little-endian PCM</strong> (WebSocket) / <strong>MP3</strong> (REST)",
-        staticTitle: "Static files",
-        staticUi: "Single-page browser UI", staticCss: "Stylesheet",
-        staticDoc: "This docs page", staticFavicon: "Site favicon (200)",
-        footer: "Built-in API Key authentication (<code>TTS_API_KEY</code>, see Authentication above); for real network isolation still deploy behind a reverse proxy such as Caddy. Full reference in the repo <code>API.md</code>.",
+        footer: "API keys and allowed origins are managed in the <a href=\"/admin\">admin console</a>; for real network isolation still deploy behind a reverse proxy such as Caddy.",
         // 动态字符串
         dynVerifying: "Verifying…", dynRequesting: "Requesting…",
         dyn401Proxy: "(Reverse proxy returned 401: Caddy login auth may have failed, not a backend key error)",
@@ -477,16 +480,25 @@ const I18N = {
         tocAuth: "鉴权密钥", tocHealth: "健康检查", tocAuthProbe: "密钥探测",
         tocLogs: "日志", tocVoices: "音色列表", tocPreview: "音色试听",
         tocTts: "REST 合成", tocOpenAI: "OpenAI 兼容层", tocWs: "WebSocket 合成",
-        tocFormat: "音频格式", tocStatic: "静态资源",
+        tocFormat: "音频格式", tocCors: "放行网址",
         authTitle: "鉴权密钥",
-        authIntro: "本服务<strong>内置 API Key 鉴权</strong>，用于让外部程序化客户端（如浏览器扩展 CRX、脚本、其他后端）合法接入。规则：",
-        authLi1: "<strong>密钥从哪来</strong>：在 <code>docker-compose.yml</code> 的 <code>TTS_API_KEY</code> 环境变量中配置，<strong>请自行改成你自己的强随机值</strong>。",
-        authLi2: "<strong>未配置（留空）= 完全开放</strong>：兼容本地直连，任意请求放行。",
+        authIntro: "本服务<strong>内置 API Key 鉴权</strong>，用于让外部程序化客户端（如浏览器扩展、脚本、其他后端）合法接入。密钥与放行网址均在管理后台（<code>/admin</code>）管理：",
+        authLi1: "<strong>密钥怎么来</strong>：登录 <code>/admin</code> →「业务方与密钥」，创建业务方并生成密钥。后台只保存 SHA-256 哈希与展示前缀，<strong>明文仅在创建时展示一次</strong>，请立即保存；遗失请吊销后重新创建。密钥可设置过期时间，也可随时吊销。",
+        authLi2: "<strong>内置业务方</strong>：环境变量 <code>TTS_API_KEY</code> 保留为只读的内置业务方以兼容旧配置，不支持在后台为其发放或吊销数据库密钥；如需轮换请修改环境变量并重启服务。管理后台未发放任何密钥且 <code>TTS_API_KEY</code> 也未配置时 = 完全开放（兼容本地直连，任意请求放行）。",
         authLi3: "<strong>仅符合条件的 UI 接口可同源免密</strong>：本文档页与主 UI（<code>/index.html</code>）可免密使用符合条件的 <code>/api</code> 路由与 WebSocket；配置密钥后，<strong><code>/api/auth</code>、<code>/api/logs</code> 与 <code>/v1/*</code> 均不使用该豁免</strong>。",
         authLi4: "<strong>外部客户端需带密钥</strong>：REST 优先用请求头 <code>X-API-Key: &lt;密钥&gt;</code>（尤其适合 Caddy Basic Auth 前置场景），也支持 <code>Authorization: Bearer &lt;密钥&gt;</code>；WebSocket 浏览器无法设自定义头，用查询参数 <code>/ws/tts?key=&lt;密钥&gt;</code>。",
-        authHint: "诚实边界：同源免密基于 Origin/Referer 头，非浏览器客户端可伪造。真正的网络隔离仍建议由反向代理（Caddy）兜底；此处密钥用于为外部集成提供受控接入能力。",
-        authCode: "# CRX 插件调用示例（外部客户端，需带密钥）\nfetch(\"https://tts.example.com/api/tts\", {\n  method: \"POST\",\n  headers: {\n    \"Content-Type\": \"application/json\",\n    \"X-API-Key\": \"YOUR_SECRET_KEY\"\n  },\n  body: JSON.stringify({ text: \"你好\", engine: \"kokoro\", voice: \"zf_xiaoxiao\", speed: 1.0 })\n});",
-        keyLabel: "测试用密钥（保存在浏览器 localStorage，仅本机）",
+        authLi5: "<strong>失效状态</strong>：密钥被吊销、超过过期时间，或所属业务方被禁用后，后续请求返回 <code>403</code>（错误码分别为 <code>api_key_revoked</code>、<code>api_key_expired</code>、<code>client_disabled</code>）。",
+        authHint: "诚实边界：同源免密基于 Origin/Referer 头，非浏览器客户端可伪造。放行网址只约束浏览器跨域读取，不是访问控制（见下方「放行网址」）。真正的网络隔离仍建议由反向代理（Caddy）兜底；此处密钥用于为外部集成提供受控接入能力。",
+        authCode: "# 外部客户端调用示例（密钥在管理后台创建）\nfetch(\"https://tts.example.com/api/tts\", {\n  method: \"POST\",\n  headers: {\n    \"Content-Type\": \"application/json\",\n    \"X-API-Key\": \"YOUR_API_KEY\"\n  },\n  body: JSON.stringify({ text: \"你好\", engine: \"kokoro\", voice: \"zf_xiaoxiao\", speed: 1.0 })\n});",
+        tocCors: "放行网址",
+        corsTitle: "放行网址",
+        corsIntro: "浏览器跨域调用（CORS）的白名单，在管理后台 <a href=\"/admin\"><code>/admin</code></a> 的「放行网址」中维护：",
+        corsLi1: "<strong>生效方式</strong>：首次在管理后台写入任意一条放行网址后，白名单来源自动切换为数据库，环境变量 <code>TTS_CORS_ALLOW_ORIGINS</code> 不再生效（仅在数据库不可用且从未加载过快照时作为回退）；即使删空全部记录，仍保持数据库接管（空名单 = 不放行任何跨域来源）。",
+        corsLi2: "<strong>规则写法</strong>：<code>*</code>（全部放行）；精确来源如 <code>https://app.example.com</code>（需匹配协议与非默认端口，末尾斜杠会被去掉）；通配子域如 <code>https://*.example.com</code>（仅匹配子域，不含裸域）。不支持路径、查询串、片段或用户信息。",
+        corsLi3: "<strong>预检行为</strong>：命中规则的预检请求（<code>OPTIONS</code> 且带 <code>Access-Control-Request-Method</code>）返回 <code>200</code>，响应带 <code>Access-Control-Allow-Origin</code>（规则为 <code>*</code> 时返回 <code>*</code>，否则回显请求来源）、<code>Access-Control-Allow-Methods</code>、<code>Access-Control-Max-Age: 600</code> 与 <code>Vary: Origin</code>；未命中返回 <code>400</code> 且不带 CORS 头。普通请求仅在命中时附加 <code>Access-Control-Allow-Origin</code> 与 <code>Vary: Origin</code>（包括 <code>401</code>/<code>403</code> 鉴权失败响应，便于浏览器读取错误）。",
+        corsLi4: "<strong>边界说明</strong>：放行网址只决定浏览器是否允许跨域读取响应，<strong>不是访问控制</strong>；删除网址不会阻止 curl、脚本或智能体直接调用，真正的门禁仍是 API Key 与反向代理。",
+        corsHint: "管理后台的「放行网址」页提供「测试是否放行」，可输入任意来源即时预览是否命中规则。",
+        keyLabel: "测试用密钥（填入管理后台发放的密钥，仅保存在本机浏览器）",
         keyPh: "留空 = 不带鉴权（直连本地实例）",
         btnSave: "保存", btnClear: "清除", btnShowHide: "显示/隐藏", btnVerify: "校验密钥",
         btnSend: "发送请求", btnSendPlay: "发送请求并播放", btnWsConnect: "连接并合成播放",
@@ -495,11 +507,11 @@ const I18N = {
         healthResp200: "响应 200 — 引擎就绪",
         healthResp503: "响应 503 — 引擎启动中",
         healthRespFfmpeg: "响应 503 — ffmpeg 缺失",
-        probeDesc: "密钥探测端点：校验携带的密钥是否有效，供客户端（如 CRX）在正式调用前验证密钥。此端点<strong>不走同源免密</strong>，即便自有页面也需带正确密钥才返回 <code>authorized: true</code>。",
+        probeDesc: "密钥探测端点：校验携带的密钥是否有效，供客户端（如浏览器扩展）在正式调用前验证密钥。此端点<strong>不走同源免密</strong>，即便自有页面也需带正确密钥才返回 <code>authorized: true</code>。",
         probeResp200: "响应 200 — 已授权（或服务未启用鉴权）",
         probeResp401: "响应 401 — 密钥缺失或错误",
         probeHint: "用上方「鉴权密钥」区的「校验密钥」按钮即可测试此端点。",
-        logsDesc: "内存环形缓冲区的诊断日志端点。此端点不走同源免密；配置 <code>TTS_API_KEY</code> 后，必须用 <code>X-API-Key</code> 或 <code>Authorization: Bearer</code> 携带有效密钥。",
+        logsDesc: "内存环形缓冲区的诊断日志端点。此端点不走同源免密；启用鉴权后（管理后台发放的密钥或环境变量 <code>TTS_API_KEY</code>），必须用 <code>X-API-Key</code> 或 <code>Authorization: Bearer</code> 携带有效密钥。",
         voicesDesc: "列出两种引擎的全部可用音色。Edge 音色实时从微软拉取，并按配置的 TTL 缓存。",
         voicesUiNote: "本接口返回微软 Edge 全量目录。Web UI 仅展示 <code>zh-CN</code>、<code>zh-CN-liaoning</code>、<code>zh-CN-shaanxi</code>、<code>zh-HK</code>、<code>zh-TW</code>、<code>en-US</code>、<code>en-GB</code>。方言 locale 进入中文下拉并带方言标注。ShortName 归微软维护；上游改名或下架后本地无回退目录，对应音色会直接消失。",
         previewDesc: "合成一段内置短音色试听。查询参数：<code>engine</code>（<code>kokoro</code> 或 <code>edge</code>）、<code>voice</code>、<code>speed</code>（<code>0.5</code>–<code>3.0</code>）。响应为 <code>audio/mpeg</code>，并使用 <code>Content-Disposition: inline</code>。",
@@ -507,7 +519,6 @@ const I18N = {
         ttsReqBody: "请求体",
         thField: "字段", thType: "类型", thDefault: "默认", thDesc: "说明",
         thStatus: "状态码", thMessage: "消息", thParam: "参数", thValue: "值",
-        thPath: "路径", thContent: "内容",
         ttsFieldText: "输入文本（必填、非空，最大长度由 <code>MAX_TEXT_LENGTH</code> 控制，默认 <code>100000</code>）",
         ttsFieldEngine: "<code>\"kokoro\"</code>（本机）或 <code>\"edge\"</code>（微软云端）",
         ttsFieldVoice: "取自 <code>/api/voices</code> 的音色 ID",
@@ -526,7 +537,7 @@ const I18N = {
         ttsResp504: "首段音频就绪前合成超时",
         ttsDownloadLabel: "作为附件下载",
         openaiDesc: "供 OpenAI SDK、Hermes、OpenClaw 等客户端使用的二进制语音兼容端点。将客户端 base URL 设为 <code>http://&lt;host&gt;:8880/v1</code>。",
-        openaiAuth: "<strong>鉴权</strong>：配置 <code>TTS_API_KEY</code> 后必须发送 Bearer 或 <code>X-API-Key</code>；伪造同源头也不能绕过 <code>/v1</code>。",
+        openaiAuth: "<strong>鉴权</strong>：启用鉴权后（管理后台发放的密钥或环境变量 <code>TTS_API_KEY</code>），必须发送 Bearer 或 <code>X-API-Key</code>；伪造同源头也不能绕过 <code>/v1</code>。",
         openaiFormats: "<strong>格式</strong>：<code>mp3</code>、<code>opus</code>、<code>aac</code>、<code>flac</code>、<code>wav</code>，以及 raw 24 kHz 单声道 s16le <code>pcm</code>；MIME 与文件扩展名跟随请求格式。",
         openaiVoices: "<strong>音色</strong>：所选 model 对应引擎的真实 ID，或包括 <code>coral</code> 在内的七个别名。Kokoro ID 必须同时显式设置 <code>model:&quot;kokoro&quot;</code>。<code>alloy</code>/<code>coral</code> 使用成年 Edge 女声 Ava；真实 Ana 仍可按 ID 手选。",
         openaiKokoroScripts: "<strong>Kokoro 脚本</strong>：英文音色只允许 Latin 字母，中文音色只允许 Han 汉字；其他 Unicode 字母脚本在合成前返回 <code>422</code>。数字、标点、空白和组合附加符号不决定脚本。",
@@ -556,10 +567,7 @@ const I18N = {
         fmtSampleRate: "采样率", fmtChannels: "声道", fmtMono: "单声道 (mono)",
         fmtBitDepth: "位深",
         fmtBitDepthVal: "<strong>16-bit 有符号小端 PCM</strong>（WebSocket）/ <strong>MP3</strong>（REST）",
-        staticTitle: "静态资源",
-        staticUi: "单页浏览器 UI", staticCss: "样式表",
-        staticDoc: "本文档页", staticFavicon: "站点 favicon (200)",
-        footer: "内置 API Key 鉴权（<code>TTS_API_KEY</code>，见上方「鉴权密钥」）；真正的网络隔离仍建议部署在 Caddy 等反向代理之后。完整参考见仓库 <code>API.md</code>。",
+        footer: "API Key 与放行网址均在 <a href=\"/admin\">管理后台</a> 管理；真正的网络隔离仍建议部署在 Caddy 等反向代理之后。",
         // 动态字符串
         dynVerifying: "校验中…", dynRequesting: "请求中…",
         dyn401Proxy: "(反向代理返回 401：可能是 Caddy 登录认证未通过，而非后端密钥错误)",
