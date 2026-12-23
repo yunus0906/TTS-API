@@ -3,189 +3,182 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title id="docTitle">TTS-API</title>
+    <title id="docTitle">TTS-API · 语音合成台</title>
     <!-- 在 body 渲染前定好主题，避免首屏闪白(FOUC) -->
     <script>
         if (localStorage.getItem("theme") === "dark") {
             document.documentElement.classList.add("dark");
         }
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <!-- Tailwind browser 引擎只处理内联 type="text/tailwindcss" 指令，dark 变体必须放这里 -->
-    <style type="text/tailwindcss">
-        @custom-variant dark (&:where(.dark, .dark *));
-    </style>
     <link rel="stylesheet" href="/static/style.css">
     <link rel="icon" href="/favicon.ico">
 </head>
-<body class="min-h-screen text-slate-800 dark:text-slate-100 flex items-center justify-center p-4 sm:p-6 font-sans antialiased">
+<body class="tts-page">
 
-    <div class="w-full max-w-6xl glass rounded-3xl shadow-2xl border border-slate-900/5 dark:border-white/10 overflow-hidden float-in">
-
-        <!-- Header -->
-        <div class="px-5 sm:px-8 pt-5 sm:pt-6 pb-4 sm:pb-5 border-b border-slate-900/5 dark:border-white/10">
-            <div class="flex items-center gap-3">
-                <div class="h-10 w-10 shrink-0 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center shadow-lg shadow-sky-500/20">
-                    <svg viewBox="0 0 24 24" class="h-5 w-5 text-white" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                    </svg>
-                </div>
-                <div class="min-w-0">
-                    <h1 class="text-lg font-semibold text-slate-900 dark:text-white tracking-tight" data-i18n="title">TTS-API</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-300 hidden sm:block" data-i18n="subtitle">把文字变成自然的声音</p>
-                </div>
-                <div class="ml-auto flex items-center gap-3">
-                    <!-- GitHub 仓库 -->
-                    <a href="https://github.com/babutree/TTS-API" target="_blank" rel="noopener noreferrer" title="GitHub"
-                        class="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-200 bg-slate-900/5 dark:bg-white/10 hover:bg-slate-900/10 dark:hover:bg-white/20 transition-colors cursor-pointer">
-                        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true">
-                            <path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.575.106.785-.25.785-.555 0-.274-.01-1.002-.015-1.967-3.196.695-3.87-1.54-3.87-1.54-.523-1.328-1.276-1.682-1.276-1.682-1.043-.713.08-.699.08-.699 1.153.081 1.76 1.184 1.76 1.184 1.026 1.758 2.692 1.25 3.348.956.104-.743.401-1.25.73-1.538-2.552-.29-5.236-1.276-5.236-5.68 0-1.255.448-2.28 1.183-3.084-.119-.29-.513-1.459.112-3.042 0 0 .965-.309 3.163 1.178a10.98 10.98 0 0 1 2.88-.388c.977.004 1.962.132 2.88.388 2.196-1.487 3.16-1.178 3.16-1.178.626 1.583.232 2.752.114 3.042.737.804 1.182 1.829 1.182 3.084 0 4.415-2.688 5.386-5.248 5.671.413.356.78 1.057.78 2.131 0 1.539-.014 2.779-.014 3.157 0 .308.207.667.79.554A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"/>
-                        </svg>
-                    </a>
-                    <!-- 界面语言切换 -->
-                    <button id="langBtn" onclick="toggleLang()" title="中文 / English" data-i18n-title="langTitle"
-                        class="h-8 px-2.5 rounded-lg flex items-center justify-center text-xs font-medium text-slate-500 dark:text-slate-200 bg-slate-900/5 dark:bg-white/10 hover:bg-slate-900/10 dark:hover:bg-white/20 transition-colors cursor-pointer">
-                        <span id="langLabel">EN</span>
-                    </button>
-                    <!-- 主题切换 -->
-                    <button id="themeBtn" onclick="toggleTheme()" title="切换白天 / 夜间" data-i18n-title="themeTitle"
-                        class="h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-200 bg-slate-900/5 dark:bg-white/10 hover:bg-slate-900/10 dark:hover:bg-white/20 transition-colors cursor-pointer">
-                        <!-- 太阳(白天显示) -->
-                        <svg id="iconSun" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-                        </svg>
-                        <!-- 月亮(夜间显示) -->
-                        <svg id="iconMoon" viewBox="0 0 24 24" class="h-4 w-4 hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                        </svg>
-                    </button>
-                    <div class="flex items-center gap-2 text-xs">
-                        <span id="statusDot" class="h-2 w-2 rounded-full bg-slate-400 dark:bg-slate-500 transition-colors"></span>
-                        <span id="statusText" class="text-slate-500 dark:text-slate-300">待机</span>
-                    </div>
-                </div>
-            </div>
+<header class="site-header">
+    <div class="site-nav">
+        <a class="site-brand" href="/index.html" aria-label="TTS-API 朗读台">
+            <span class="site-logo" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                </svg>
+            </span>
+            <span class="site-brand-text">
+                <strong>TTS-API</strong>
+                <span class="site-brand-sub" data-i18n="brandTag">语音合成台</span>
+            </span>
+        </a>
+        <nav class="site-links" aria-label="主导航">
+            <a class="site-link is-active" href="/index.html" aria-current="page">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                <span data-i18n="navHome">朗读台</span>
+            </a>
+            <a class="site-link" href="/api">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <span data-i18n="navApi">API 文档</span>
+            </a>
+            <a class="site-link" href="/admin">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+                <span data-i18n="navAdmin">管理后台</span>
+            </a>
+        </nav>
+        <div class="site-actions">
+            <button id="langBtn" type="button" class="nav-btn" onclick="toggleLang()" title="切换界面语言（中文 / English）" data-i18n-title="langTitle" aria-label="切换界面语言">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 0 20a15.3 15.3 0 0 1 0-20z"/></svg>
+                <span id="langLabel">EN</span>
+            </button>
+            <button id="themeBtn" type="button" class="nav-btn" onclick="toggleTheme()" title="切换白天 / 夜间" data-i18n-title="themeTitle" aria-label="切换主题">
+                <svg id="iconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                </svg>
+                <svg id="iconMoon" viewBox="0 0 24 24" class="hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+            </button>
         </div>
+    </div>
+</header>
 
-        <!-- Body: 左右两栏，文本框占主导 -->
-        <div class="p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-8">
+<main class="tts-main">
+    <section class="tts-hero">
+        <div>
+            <span class="tts-eyebrow">TTS-API · Studio</span>
+            <h1 data-i18n="heroTitle">把文字变成自然的声音</h1>
+            <p data-i18n="heroSub">双引擎语音合成：Kokoro 本机推理与 Edge 微软在线，支持按句智能路由中英文、长文朗读与 Markdown 清洗。</p>
+        </div>
+        <div class="tts-status-pill" role="status" aria-live="polite">
+            <span id="statusDot" class="status-dot is-idle"></span>
+            <span id="statusText" data-i18n="st_idle">待机</span>
+        </div>
+    </section>
 
-            <!-- 左栏：文本输入(占 2/3) -->
-            <div class="lg:col-span-2 flex flex-col gap-2">
-                <div class="flex items-center justify-between gap-2">
-                    <label class="text-xs font-medium text-slate-500 dark:text-slate-300 uppercase tracking-wide" data-i18n="textLabel">文本内容</label>
-                    <span id="charCount" class="text-xs text-slate-400 dark:text-slate-400 tabular-nums shrink-0">0 字</span>
+    <section class="tts-studio float-in" aria-label="语音合成工作区">
+        <div class="tts-grid">
+            <!-- 左栏：文本输入 -->
+            <div class="tts-editor">
+                <div class="field-head">
+                    <label class="field-label" for="t" data-i18n="textLabel">文本内容</label>
+                    <span id="charCount" class="char-count">0 字</span>
                 </div>
-                <!-- 双层输入：底层高亮从 max_text_length 起的超限段；上层 textarea 透明字+可见光标，滚动同步 -->
-                <div id="textShell" class="text-input-shell relative flex-1 min-h-[200px] sm:min-h-[340px] rounded-xl border border-slate-300 dark:border-white/15 bg-white/60 dark:bg-white/5 overflow-hidden">
-                    <div id="textHighlight" class="text-highlight text-base sm:text-sm leading-relaxed" aria-hidden="true"></div>
-                    <textarea id="t" data-i18n-ph="placeholder"
-                        class="text-input-area w-full h-full min-h-[200px] sm:min-h-[340px] p-4 text-base sm:text-sm leading-relaxed outline-none resize-none bg-transparent"
+                <!-- 双层输入：底层高亮从 max_text_length 起的超限段；上层 textarea 透明字 + 可见光标，滚动同步 -->
+                <div id="textShell" class="text-input-shell">
+                    <div id="textHighlight" class="text-highlight" aria-hidden="true"></div>
+                    <textarea id="t" class="text-input-area" data-i18n-ph="placeholder" spellcheck="false"
                         placeholder="在这里粘贴想要朗读的文字，长文也可以…">你好，这是一个把文字变成**自然语音**的小工具。Hello, this is a handy tool for converting text into speech.
 直接点击下面的「朗读」按钮，就能听到这段示例。Simply click **Read** below to hear this sample spoken.
 你也可以换成自己的文字，再选音色和语速。You can also replace this with your own text and pick a voice and speed.
 试试 Auto：中文和英文会按句分开朗读。Try **Auto** — Chinese and English are spoken with matching voices.
 粘贴 `Markdown` 也可以，标题和列表不会被读出来。Enjoy the seamless experience!</textarea>
                 </div>
-                <p id="textLimitHint" class="hidden text-[11px] text-rose-600 dark:text-rose-400 leading-relaxed"></p>
+                <p id="textLimitHint" class="text-limit-hint hidden"></p>
             </div>
 
-            <!-- 右栏：设置(占 1/3) -->
-            <div class="lg:col-span-1 flex flex-col gap-5">
-                <div class="flex flex-col gap-2">
-                    <label class="text-xs font-medium text-slate-500 dark:text-slate-300 uppercase tracking-wide" data-i18n="engineLabel">合成方式</label>
-                    <select id="engine" onchange="updateVoices()"
-                        class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/60 dark:bg-white/5 p-3 text-sm text-slate-800 dark:text-slate-100 outline-none cursor-pointer">
+            <!-- 右栏：合成设置 -->
+            <aside class="tts-settings" aria-label="合成设置">
+                <div class="field">
+                    <label class="field-label" for="engine" data-i18n="engineLabel">合成方式</label>
+                    <select id="engine" class="tts-select" onchange="updateVoices()">
                         <option value="auto" data-i18n="engineAuto">Auto · 智能路由</option>
                         <option value="kokoro" data-i18n="engineKokoro">Kokoro · 本机合成</option>
                         <option value="edge" data-i18n="engineEdge">Edge · 微软在线</option>
                     </select>
                 </div>
-                <div id="voiceSingle" class="flex flex-col gap-2">
-                    <label class="text-xs font-medium text-slate-500 dark:text-slate-300 uppercase tracking-wide" data-i18n="voiceLabel">音色</label>
-                    <select id="voice"
-                        class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/60 dark:bg-white/5 p-3 text-sm text-slate-800 dark:text-slate-100 outline-none cursor-pointer"></select>
+                <div id="voiceSingle" class="field">
+                    <label class="field-label" for="voice" data-i18n="voiceLabel">音色</label>
+                    <select id="voice" class="tts-select"></select>
                 </div>
-                <div id="voiceAuto" class="hidden flex flex-col gap-3">
-                    <div class="flex flex-col gap-2">
-                        <label class="text-xs font-medium text-slate-500 dark:text-slate-300 uppercase tracking-wide" data-i18n="voiceZhLabel">中文音色</label>
-                        <select id="voiceZh"
-                            class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/60 dark:bg-white/5 p-3 text-sm text-slate-800 dark:text-slate-100 outline-none cursor-pointer"></select>
+                <div id="voiceAuto" class="hidden tts-auto-voices">
+                    <div class="field">
+                        <label class="field-label" for="voiceZh" data-i18n="voiceZhLabel">中文音色</label>
+                        <select id="voiceZh" class="tts-select"></select>
                     </div>
-                    <div class="flex flex-col gap-2">
-                        <label class="text-xs font-medium text-slate-500 dark:text-slate-300 uppercase tracking-wide" data-i18n="voiceEnLabel">英文音色</label>
-                        <select id="voiceEnAuto"
-                            class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white/60 dark:bg-white/5 p-3 text-sm text-slate-800 dark:text-slate-100 outline-none cursor-pointer"></select>
+                    <div class="field">
+                        <label class="field-label" for="voiceEnAuto" data-i18n="voiceEnLabel">英文音色</label>
+                        <select id="voiceEnAuto" class="tts-select"></select>
                     </div>
-                    <p class="text-[11px] text-slate-400 dark:text-slate-500 leading-relaxed" data-i18n="autoHint">按句自动识别语言：中文句用中文音色、英文句用英文音色，无缝衔接</p>
+                    <p class="field-hint" data-i18n="autoHint">按句自动识别语言：中文句用中文音色、英文句用英文音色，无缝衔接</p>
                 </div>
-                <div class="flex flex-col gap-2">
-                    <label class="text-xs font-medium text-slate-500 dark:text-slate-300 uppercase tracking-wide" data-i18n="speedLabel">语速</label>
-                    <div id="speedGroup" class="grid grid-cols-6 gap-1.5 p-1 rounded-xl bg-slate-200/60 dark:bg-white/5 border border-slate-300 dark:border-white/15">
-                        <button data-speed="0.5"  class="seg rounded-lg py-2 text-sm font-medium text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white">0.5x</button>
-                        <button data-speed="0.75" class="seg rounded-lg py-2 text-sm font-medium text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white">0.75x</button>
-                        <button data-speed="1.0"  class="seg seg-active rounded-lg py-2 text-sm font-medium text-slate-700 dark:text-slate-100">1.0x</button>
-                        <button data-speed="1.25" class="seg rounded-lg py-2 text-sm font-medium text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white">1.25x</button>
-                        <button data-speed="1.5"  class="seg rounded-lg py-2 text-sm font-medium text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white">1.5x</button>
-                        <button data-speed="2.0"  class="seg rounded-lg py-2 text-sm font-medium text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white">2.0x</button>
+                <div class="field">
+                    <span class="field-label" data-i18n="speedLabel">语速</span>
+                    <div id="speedGroup" class="speed-group" role="group" aria-label="语速">
+                        <button type="button" data-speed="0.5" class="seg">0.5x</button>
+                        <button type="button" data-speed="0.75" class="seg">0.75x</button>
+                        <button type="button" data-speed="1.0" class="seg seg-active">1.0x</button>
+                        <button type="button" data-speed="1.25" class="seg">1.25x</button>
+                        <button type="button" data-speed="1.5" class="seg">1.5x</button>
+                        <button type="button" data-speed="2.0" class="seg">2.0x</button>
                     </div>
                 </div>
-            </div>
+            </aside>
         </div>
 
-        <!-- 底部：波形 + 播放控制条(整行) -->
-        <div class="px-5 sm:px-8 pb-5 sm:pb-8 flex flex-col gap-4">
-            <!-- Visualizer -->
-            <div class="relative rounded-xl border border-slate-300 dark:border-white/15 bg-white/40 dark:bg-white/5 overflow-hidden">
-                <canvas id="viz" class="w-full block" style="height:72px"></canvas>
-                <div id="vizHint" class="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <span class="text-xs text-slate-400 dark:text-slate-500" data-i18n="vizHint">点击「朗读」后，这里会显示声音的波形</span>
+        <!-- 底部：波形 + 播放控制条 -->
+        <div class="tts-stage">
+            <div class="viz-panel">
+                <canvas id="viz" class="viz-canvas" style="height:84px" aria-hidden="true"></canvas>
+                <div id="vizHint" class="viz-hint">
+                    <span data-i18n="vizHint">点击「朗读」后，这里会显示声音的波形</span>
                 </div>
             </div>
 
-            <!-- 控制条 -->
-            <div class="flex flex-col sm:flex-row gap-3">
-                <!-- 朗读(主操作) -->
-                <button id="speakBtn" onclick="start()"
-                    class="sm:flex-1 bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-medium py-3 rounded-xl transition-all shadow-lg shadow-sky-500/20 active:scale-[.98] flex items-center justify-center gap-2">
-                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <div class="transport">
+                <!-- 朗读（主操作） -->
+                <button id="speakBtn" type="button" class="btn-primary" onclick="start()">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
                     <span data-i18n="speak">朗读</span>
                 </button>
-                <button id="previewBtn" onclick="previewVoice()" title="试听音色" data-i18n-title="previewTitle"
-                    class="sm:w-auto px-5 bg-slate-900/5 dark:bg-white/10 hover:bg-slate-900/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-100 font-medium py-3 rounded-xl transition-all border border-slate-300 dark:border-white/15 active:scale-[.98] flex items-center justify-center gap-2">
-                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor"><path d="M11 5L6 9H2v6h4l5 4V5zm4.5 3.5a1 1 0 0 0-1.4 1.4 3 3 0 0 1 0 4.2 1 1 0 0 0 1.4 1.4 5 5 0 0 0 0-7z"/></svg>
-                    <span class="text-sm" data-i18n="previewBtn">试听</span>
+                <button id="previewBtn" type="button" class="btn-soft" onclick="previewVoice()" title="试听当前音色" data-i18n-title="previewTitle">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5zm4.5 3.5a1 1 0 0 0-1.4 1.4 3 3 0 0 1 0 4.2 1 1 0 0 0 1.4 1.4 5 5 0 0 0 0-7z"/></svg>
+                    <span data-i18n="previewBtn">试听</span>
                 </button>
 
                 <!-- 后退 / 暂停继续 / 前进 -->
-                <div class="flex gap-2 sm:flex-1">
-                    <button onclick="seek(-10)" title="后退 10 秒" data-i18n-title="seekBack"
-                        class="flex-1 bg-slate-900/5 dark:bg-white/10 hover:bg-slate-900/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-100 font-medium py-3 rounded-xl transition-all border border-slate-300 dark:border-white/15 active:scale-[.98] flex items-center justify-center gap-1.5">
-                        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 18l-7-6 7-6M20 18l-7-6 7-6"/></svg>
-                        <span class="text-sm">10s</span>
+                <div class="transport-group">
+                    <button type="button" class="btn-soft" onclick="seek(-10)" title="后退 10 秒" data-i18n-title="seekBack">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 18l-7-6 7-6M20 18l-7-6 7-6"/></svg>
+                        <span>10s</span>
                     </button>
-                    <button id="playPauseBtn" onclick="togglePlay()"
-                        class="flex-1 bg-slate-900/5 dark:bg-white/10 hover:bg-slate-900/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-100 font-medium py-3 rounded-xl transition-all border border-slate-300 dark:border-white/15 active:scale-[.98] flex items-center justify-center gap-1.5">
-                        <svg id="iconPause" viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
-                        <svg id="iconResume" viewBox="0 0 24 24" class="h-4 w-4 hidden" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                        <span id="playPauseText" class="text-sm">暂停</span>
+                    <button id="playPauseBtn" type="button" class="btn-soft" onclick="togglePlay()">
+                        <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+                        <svg id="iconResume" viewBox="0 0 24 24" class="hidden" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                        <span id="playPauseText" data-i18n="pause">暂停</span>
                     </button>
-                    <button onclick="seek(10)" title="前进 10 秒" data-i18n-title="seekFwd"
-                        class="flex-1 bg-slate-900/5 dark:bg-white/10 hover:bg-slate-900/10 dark:hover:bg-white/20 text-slate-700 dark:text-slate-100 font-medium py-3 rounded-xl transition-all border border-slate-300 dark:border-white/15 active:scale-[.98] flex items-center justify-center gap-1.5">
-                        <span class="text-sm">10s</span>
-                        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 18l7-6-7-6M4 18l7-6-7-6"/></svg>
+                    <button type="button" class="btn-soft" onclick="seek(10)" title="前进 10 秒" data-i18n-title="seekFwd">
+                        <span>10s</span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 18l7-6-7-6M4 18l7-6-7-6"/></svg>
                     </button>
                 </div>
 
                 <!-- 停止 -->
-                <button onclick="stop()" title="停止" data-i18n-title="stopTitle"
-                    class="sm:w-auto px-5 bg-slate-900/5 dark:bg-white/10 hover:bg-rose-500/10 hover:text-rose-500 dark:hover:text-rose-400 text-slate-700 dark:text-slate-100 font-medium py-3 rounded-xl transition-all border border-slate-300 dark:border-white/15 active:scale-[.98] flex items-center justify-center gap-2">
-                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
-                    <span class="text-sm" data-i18n="stopBtn">停止</span>
+                <button type="button" class="btn-soft btn-stop" onclick="stop()" title="停止" data-i18n-title="stopTitle">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                    <span data-i18n="stopBtn">停止</span>
                 </button>
             </div>
         </div>
-    </div>
+    </section>
+</main>
+
 
 <script>
 // ============================================================
@@ -210,8 +203,14 @@ applyTheme(document.documentElement.classList.contains("dark") ? "dark" : "light
 // ============================================================
 const I18N = {
     zh: {
-        docTitle: "TTS-API",
+        docTitle: "TTS-API · 语音合成台",
         subtitle: "把文字变成自然的声音",
+        brandTag: "语音合成台",
+        navHome: "朗读台",
+        navApi: "API 文档",
+        navAdmin: "管理后台",
+        heroTitle: "把文字变成自然的声音",
+        heroSub: "双引擎语音合成：Kokoro 本机推理与 Edge 微软在线，支持按句智能路由中英文、长文朗读与 Markdown 清洗。",
         textLabel: "文本内容",
         engineLabel: "合成方式",
         engineAuto: "Auto · 智能路由",
@@ -246,8 +245,14 @@ const I18N = {
         dialectCantonese: "粤语", dialectTaiwan: "台湾", dialectLiaoning: "东北", dialectShaanxi: "陕西",
     },
     en: {
-        docTitle: "TTS-API",
+        docTitle: "TTS-API · Studio",
         subtitle: "Turn text into natural speech",
+        brandTag: "Studio",
+        navHome: "Studio",
+        navApi: "API Docs",
+        navAdmin: "Admin",
+        heroTitle: "Turn text into natural speech",
+        heroSub: "Dual-engine synthesis with Kokoro on-device and Edge online — sentence-level Chinese/English routing, long text and Markdown cleanup.",
         textLabel: "Text",
         engineLabel: "Engine",
         engineAuto: "Auto · Smart routing",
@@ -282,7 +287,7 @@ const I18N = {
         dialectCantonese: "Cantonese", dialectTaiwan: "Taiwan", dialectLiaoning: "Northeastern", dialectShaanxi: "Shaanxi",
     },
 };
-let currentLang = localStorage.getItem("lang") === "zh" ? "zh" : "en";
+let currentLang = localStorage.getItem("lang") === "en" ? "en" : "zh";
 
 function t(key) { return (I18N[currentLang] && I18N[currentLang][key]) || key; }
 
@@ -832,12 +837,7 @@ document.getElementById("speedGroup").addEventListener("click", (e) => {
     if (!btn) return;
     currentSpeed = parseFloat(btn.dataset.speed);
     document.querySelectorAll("#speedGroup button").forEach(b => {
-        const on = b === btn;
-        b.classList.toggle("seg-active", on);
-        b.classList.toggle("text-slate-500", !on);
-        b.classList.toggle("dark:text-slate-300", !on);
-        b.classList.toggle("text-slate-700", on);
-        b.classList.toggle("dark:text-slate-100", on);
+        b.classList.toggle("seg-active", b === btn);
     });
     // 播放中或暂停中点倍速 → 从当前句起用新速度续播(Bug5-A:保留位置,不从头)
     if (ws && (isPlaying || isPaused)) {
@@ -936,13 +936,10 @@ function updateCharCount() {
         const excess = n - limit;
         const fmt = I18N[currentLang].charOver;
         charCount.textContent = typeof fmt === "function" ? fmt(n, limit, excess) : `${n}/${limit}`;
-        charCount.classList.add("text-rose-600", "dark:text-rose-400");
-        charCount.classList.remove("text-slate-400", "dark:text-slate-400");
     } else {
         charCount.textContent = `${n} ${t("charUnit")}`;
-        charCount.classList.remove("text-rose-600", "dark:text-rose-400");
-        charCount.classList.add("text-slate-400", "dark:text-slate-400");
     }
+    charCount.classList.toggle("is-over", over);
     if (textShell) textShell.classList.toggle("text-over-limit", over);
     if (textLimitHint) {
         if (over) {
@@ -996,16 +993,7 @@ function setStatus(state) {
     lastStatus = state;
     const dot = document.getElementById("statusDot");
     const txt = document.getElementById("statusText");
-    const colorMap = {
-        idle:      "bg-slate-400 dark:bg-slate-500",
-        connecting:"bg-amber-400 animate-pulse",
-        streaming: "bg-emerald-400 animate-pulse",
-        playing:   "bg-sky-400 animate-pulse",
-        paused:    "bg-amber-400",
-        done:      "bg-emerald-500",
-        error:     "bg-rose-500"
-    };
-    dot.className = "h-2 w-2 rounded-full transition-colors " + colorMap[state];
+    dot.className = "status-dot is-" + state;
     txt.textContent = t("st_" + state);
 }
 

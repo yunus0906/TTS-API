@@ -1,102 +1,147 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title id="docTitle">TTS-API Reference</title>
-    <!-- 样式抽到共享 style.css，全部作用域限定在 body.api-doc 下 -->
+    <title id="docTitle">TTS-API 文档</title>
+    <script>
+        if (localStorage.getItem("theme") === "dark") {
+            document.documentElement.classList.add("dark");
+        }
+    </script>
     <link rel="stylesheet" href="/static/style.css">
     <link rel="icon" href="/favicon.ico">
 </head>
 <body class="api-doc">
-    <div class="wrap">
-        <div class="top-actions">
-            <button class="lang-btn" id="langBtn" onclick="toggleLang()" title="中文 / English"><span id="langLabel">中</span></button>
-            <a href="https://github.com/babutree/TTS-API" target="_blank" rel="noopener noreferrer" title="GitHub" class="gh-link">
-                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
-                    <path d="M12 .5C5.73.5.5 5.73.5 12a11.5 11.5 0 0 0 7.86 10.92c.575.106.785-.25.785-.555 0-.274-.01-1.002-.015-1.967-3.196.695-3.87-1.54-3.87-1.54-.523-1.328-1.276-1.682-1.276-1.682-1.043-.713.08-.699.08-.699 1.153.081 1.76 1.184 1.76 1.184 1.026 1.758 2.692 1.25 3.348.956.104-.743.401-1.25.73-1.538-2.552-.29-5.236-1.276-5.236-5.68 0-1.255.448-2.28 1.183-3.084-.119-.29-.513-1.459.112-3.042 0 0 .965-.309 3.163 1.178a10.98 10.98 0 0 1 2.88-.388c.977.004 1.962.132 2.88.388 2.196-1.487 3.16-1.178 3.16-1.178.626 1.583.232 2.752.114 3.042.737.804 1.182 1.829 1.182 3.084 0 4.415-2.688 5.386-5.248 5.671.413.356.78 1.057.78 2.131 0 1.539-.014 2.779-.014 3.157 0 .308.207.667.79.554A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"/>
+
+<header class="site-header">
+    <div class="site-nav">
+        <a class="site-brand" href="/index.html" aria-label="TTS-API">
+            <span class="site-logo" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
                 </svg>
+            </span>
+            <span class="site-brand-text">
+                <strong>TTS-API</strong>
+                <span class="site-brand-sub" data-i18n="brandTag">接口文档</span>
+            </span>
+        </a>
+        <nav class="site-links" aria-label="主导航">
+            <a class="site-link" href="/index.html">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                <span data-i18n="navHome">朗读台</span>
             </a>
+            <a class="site-link is-active" href="/api" aria-current="page">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                <span data-i18n="navApi">API 文档</span>
+            </a>
+            <a class="site-link" href="/admin">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+                <span data-i18n="navAdmin">管理后台</span>
+            </a>
+        </nav>
+        <div class="site-actions">
+            <button id="langBtn" type="button" class="nav-btn" onclick="toggleLang()" title="切换界面语言（中文 / English）" data-i18n-title="langTitle" aria-label="切换界面语言">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 0 20a15.3 15.3 0 0 1 0-20z"/></svg>
+                <span id="langLabel">EN</span>
+            </button>
+            <button id="themeBtn" type="button" class="nav-btn" onclick="toggleTheme()" title="切换白天 / 夜间" data-i18n-title="themeTitle" aria-label="切换主题">
+                <svg id="iconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                </svg>
+                <svg id="iconMoon" viewBox="0 0 24 24" class="hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+            </button>
         </div>
-        <h1 data-i18n="pageTitle">TTS-API Reference</h1>
-        <p class="sub" data-i18n="sub">Streaming text-to-speech · 24kHz mono 16-bit PCM · Kokoro on-device / Edge Microsoft cloud</p>
+    </div>
+</header>
 
-        <div class="toc">
-            <a href="#auth" data-i18n="tocAuth">Authentication</a>
-            <a href="#health" data-i18n="tocHealth">Health check</a>
-            <a href="#auth-probe" data-i18n="tocAuthProbe">Key probe</a>
-            <a href="#logs" data-i18n="tocLogs">Logs</a>
-            <a href="#voices" data-i18n="tocVoices">Voices</a>
-            <a href="#preview" data-i18n="tocPreview">Voice preview</a>
-            <a href="#tts" data-i18n="tocTts">REST synthesis</a>
-            <a href="#openai" data-i18n="tocOpenAI">OpenAI compatibility</a>
-            <a href="#ws" data-i18n="tocWs">WebSocket synthesis</a>
-            <a href="#format" data-i18n="tocFormat">Audio format</a>
-            <a href="#static" data-i18n="tocStatic">Static files</a>
-        </div>
+<div class="doc-layout">
+    <aside class="doc-side">
+        <p class="doc-side-title" data-i18n="tocTitle">目录</p>
+        <nav class="toc" aria-label="文档目录">
+            <a href="#auth" data-i18n="tocAuth">鉴权密钥</a>
+            <a href="#health" data-i18n="tocHealth">健康检查</a>
+            <a href="#auth-probe" data-i18n="tocAuthProbe">密钥探测</a>
+            <a href="#logs" data-i18n="tocLogs">日志</a>
+            <a href="#voices" data-i18n="tocVoices">音色列表</a>
+            <a href="#preview" data-i18n="tocPreview">音色试听</a>
+            <a href="#tts" data-i18n="tocTts">REST 合成</a>
+            <a href="#openai" data-i18n="tocOpenAI">OpenAI 兼容层</a>
+            <a href="#ws" data-i18n="tocWs">WebSocket 合成</a>
+            <a href="#format" data-i18n="tocFormat">音频格式</a>
+            <a href="#static" data-i18n="tocStatic">静态资源</a>
+        </nav>
+    </aside>
 
-        <h2 id="auth" data-i18n="authTitle">Authentication</h2>
-        <p data-i18n-html="authIntro">The service has <strong>built-in API Key authentication</strong> so external programmatic clients (browser extensions, scripts, other backends) can call it directly. Rules:</p>
+    <main class="wrap">
+        <h1 data-i18n="pageTitle">TTS-API 文档</h1>
+        <p class="sub" data-i18n="sub">流式文本转语音服务 · 24kHz 单声道 16-bit PCM · Kokoro 本机合成 / Edge 微软在线</p>
+
+        <h2 id="auth" data-i18n="authTitle">鉴权密钥</h2>
+        <p data-i18n-html="authIntro">本服务<strong>内置 API Key 鉴权</strong>，用于让外部程序化客户端（如浏览器扩展 CRX、脚本、其他后端）合法接入。规则：</p>
         <ul>
-            <li data-i18n-html="authLi1"><strong>Where the key comes from</strong>: set the <code>TTS_API_KEY</code> environment variable in <code>docker-compose.yml</code>. <strong>Change it to your own strong random value.</strong></li>
-            <li data-i18n-html="authLi2"><strong>Empty (unset) = fully open</strong>: any request is allowed, keeping local direct-connect usage working.</li>
-            <li data-i18n-html="authLi3"><strong>Same-origin pages are exempt only for eligible UI APIs</strong>: this docs page and the main UI (<code>/index.html</code>) can use eligible <code>/api</code> routes and WebSocket without a key. <strong><code>/api/auth</code> and <code>/api/logs</code> never use this exemption; neither does <code>/v1/*</code></strong> when a key is configured.</li>
-            <li data-i18n-html="authLi4"><strong>External clients must send the key</strong>: REST uses header <code>X-API-Key: &lt;key&gt;</code> (preferred, especially behind Caddy Basic Auth) or <code>Authorization: Bearer &lt;key&gt;</code>; WebSocket cannot set custom headers in a browser, so use query parameter <code>/ws/tts?key=&lt;key&gt;</code>.</li>
+            <li data-i18n-html="authLi1"><strong>密钥从哪来</strong>：在 <code>docker-compose.yml</code> 的 <code>TTS_API_KEY</code> 环境变量中配置，<strong>请自行改成你自己的强随机值</strong>。</li>
+            <li data-i18n-html="authLi2"><strong>未配置（留空）= 完全开放</strong>：兼容本地直连，任意请求放行。</li>
+            <li data-i18n-html="authLi3"><strong>仅符合条件的 UI 接口可同源免密</strong>：本文档页与主 UI（<code>/index.html</code>）可免密使用符合条件的 <code>/api</code> 路由与 WebSocket；配置密钥后，<strong><code>/api/auth</code>、<code>/api/logs</code> 与 <code>/v1/*</code> 均不使用该豁免</strong>。</li>
+            <li data-i18n-html="authLi4"><strong>外部客户端需带密钥</strong>：REST 优先用请求头 <code>X-API-Key: &lt;密钥&gt;</code>（尤其适合 Caddy Basic Auth 前置场景），也支持 <code>Authorization: Bearer &lt;密钥&gt;</code>；WebSocket 浏览器无法设自定义头，用查询参数 <code>/ws/tts?key=&lt;密钥&gt;</code>。</li>
         </ul>
-        <p class="hint" data-i18n="authHint">Honest boundary: same-origin exemption relies on the Origin/Referer header, which non-browser clients can forge. For real network isolation still put a reverse proxy (Caddy) in front; the key provides controlled access for external integrations.</p>
-        <pre><code id="authCode"># CRX plugin call example (external client, key required)
+        <p class="hint" data-i18n="authHint">诚实边界：同源免密基于 Origin/Referer 头，非浏览器客户端可伪造。真正的网络隔离仍建议由反向代理（Caddy）兜底；此处密钥用于为外部集成提供受控接入能力。</p>
+        <pre><code id="authCode"># CRX 插件调用示例（外部客户端，需带密钥）
 fetch("https://tts.example.com/api/tts", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
     "X-API-Key": "YOUR_SECRET_KEY"
   },
-  body: JSON.stringify({ text: "Hello", engine: "kokoro", voice: "zf_xiaoxiao", speed: 1.0 })
+  body: JSON.stringify({ text: "你好", engine: "kokoro", voice: "zf_xiaoxiao", speed: 1.0 })
 });</code></pre>
         <div class="tester">
             <div class="field">
-                <label for="apiKey" data-i18n="keyLabel">Test key (stored in browser localStorage, this device only)</label>
+                <label for="apiKey" data-i18n="keyLabel">测试用密钥（保存在浏览器 localStorage，仅本机）</label>
                 <div class="row-inline">
-                    <input id="apiKey" type="password" data-i18n-ph="keyPh" placeholder="Empty = no auth (direct local instance)" autocomplete="off" style="flex:1; min-width:220px;">
-                    <button class="btn btn-sm" onclick="saveKey()" data-i18n="btnSave">Save</button>
-                    <button class="btn btn-sm" onclick="clearKey()" style="background:linear-gradient(135deg,#64748b,#475569);" data-i18n="btnClear">Clear</button>
-                    <button class="btn btn-sm" onclick="toggleKey()" style="background:linear-gradient(135deg,#64748b,#475569);" data-i18n="btnShowHide">Show/Hide</button>
-                    <button class="btn btn-sm" onclick="testAuth()" data-i18n="btnVerify">Verify key</button>
+                    <input id="apiKey" type="password" data-i18n-ph="keyPh" placeholder="留空 = 不带鉴权（直连本地实例）" autocomplete="off" style="flex:1; min-width:200px;">
+                    <button type="button" class="btn btn-sm" onclick="saveKey()" data-i18n="btnSave">保存</button>
+                    <button type="button" class="btn btn-sm" onclick="clearKey()" data-i18n="btnClear">清除</button>
+                    <button type="button" class="btn btn-sm" onclick="toggleKey()" data-i18n="btnShowHide">显示/隐藏</button>
+                    <button type="button" class="btn btn-sm" onclick="testAuth()" data-i18n="btnVerify">校验密钥</button>
                 </div>
                 <p class="hint" id="keyState"></p>
                 <div class="out" id="outAuth"></div>
             </div>
         </div>
 
-        <h2 id="health"><span class="method">GET</span><span class="path">/</span></h2>
-        <p data-i18n-html="healthDesc">Health check. Returns the engine and <code>ffmpeg</code> readiness status.</p>
-        <h3 data-i18n="healthResp200">Response 200 — engine ready</h3>
+        <h2 id="health"><span class="method get">GET</span><span class="path">/</span></h2>
+        <p data-i18n-html="healthDesc">健康检查，返回引擎与 <code>ffmpeg</code> 就绪状态。</p>
+        <h3 data-i18n="healthResp200">响应 200 — 引擎就绪</h3>
         <pre><code>{ "status": "v0.12 engine running", "ready": true, "max_text_length": 100000 }</code></pre>
-        <p data-i18n-html="healthMaxTextNote"><code>max_text_length</code> mirrors <code>MAX_TEXT_LENGTH</code> (present on 200 and 503) so the UI can highlight overflow and speak only the in-limit portion.</p>
-        <h3 data-i18n="healthResp503">Response 503 — engine starting</h3>
+        <p data-i18n-html="healthMaxTextNote"><code>max_text_length</code> 与 <code>MAX_TEXT_LENGTH</code> 一致（200/503 均返回），供 UI 高亮超限段并只朗读未超出部分。</p>
+        <h3 data-i18n="healthResp503">响应 503 — 引擎启动中</h3>
         <pre><code>{ "status": "starting", "ready": false, "max_text_length": 100000 }</code></pre>
-        <h3 data-i18n="healthRespFfmpeg">Response 503 — ffmpeg missing</h3>
+        <h3 data-i18n="healthRespFfmpeg">响应 503 — ffmpeg 缺失</h3>
         <pre><code>{ "status": "ffmpeg missing", "ready": false, "max_text_length": 100000 }</code></pre>
         <div class="tester">
-            <div><button class="btn" onclick="testHealth()" data-i18n="btnSend">Send request</button></div>
+            <div><button type="button" class="btn" onclick="testHealth()" data-i18n="btnSend">发送请求</button></div>
             <div class="out" id="outHealth"></div>
         </div>
 
-        <h2 id="auth-probe"><span class="method">GET</span><span class="path">/api/auth</span></h2>
-        <p data-i18n-html="probeDesc">Key-probe endpoint: verifies whether the supplied key is valid, so a client (e.g. a CRX extension) can check credentials before real calls. This endpoint <strong>does not honor same-origin exemption</strong> — even the bundled pages must send a correct key to get <code>authorized: true</code>.</p>
-        <h3 data-i18n="probeResp200">Response 200 — authorized (or auth disabled)</h3>
+        <h2 id="auth-probe"><span class="method get">GET</span><span class="path">/api/auth</span></h2>
+        <p data-i18n-html="probeDesc">密钥探测端点：校验携带的密钥是否有效，供客户端（如 CRX）在正式调用前验证密钥。此端点<strong>不走同源免密</strong>，即便自有页面也需带正确密钥才返回 <code>authorized: true</code>。</p>
+        <h3 data-i18n="probeResp200">响应 200 — 已授权（或服务未启用鉴权）</h3>
         <pre><code>{ "auth": "enabled", "authorized": true }
-{ "auth": "disabled", "authorized": true }   // when TTS_API_KEY is not configured</code></pre>
-        <h3 data-i18n="probeResp401">Response 401 — key missing or wrong</h3>
+{ "auth": "disabled", "authorized": true }   // 未配置 TTS_API_KEY 时</code></pre>
+        <h3 data-i18n="probeResp401">响应 401 — 密钥缺失或错误</h3>
         <pre><code>{ "auth": "enabled", "authorized": false, "detail": "缺少或错误的 API Key" }</code></pre>
-        <p class="hint" data-i18n="probeHint">Use the "Verify key" button in the Authentication section above to test this endpoint.</p>
+        <p class="hint" data-i18n="probeHint">用上方「鉴权密钥」区的「校验密钥」按钮即可测试此端点。</p>
 
-        <h2 id="logs"><span class="method">GET</span><span class="path">/api/logs</span></h2>
-        <p data-i18n-html="logsDesc">Diagnostic log endpoint for the in-memory ring buffer. It is not same-origin exempt; when <code>TTS_API_KEY</code> is configured, send a valid key with <code>X-API-Key</code> or <code>Authorization: Bearer</code>.</p>
+        <h2 id="logs"><span class="method get">GET</span><span class="path">/api/logs</span></h2>
+        <p data-i18n-html="logsDesc">内存环形缓冲区的诊断日志端点。此端点不走同源免密；配置 <code>TTS_API_KEY</code> 后，必须用 <code>X-API-Key</code> 或 <code>Authorization: Bearer</code> 携带有效密钥。</p>
         <pre><code>{ "limit": 100, "total_buffered": 287, "lines": ["2026-... INFO tts-api: ..."] }</code></pre>
 
-        <h2 id="voices"><span class="method">GET</span><span class="path">/api/voices</span></h2>
-        <p data-i18n="voicesDesc">List all available voices for both engines. Edge voices are fetched live from Microsoft and cached for the configured TTL.</p>
+        <h2 id="voices"><span class="method get">GET</span><span class="path">/api/voices</span></h2>
+        <p data-i18n="voicesDesc">列出两种引擎的全部可用音色。Edge 音色实时从微软拉取，并按配置的 TTL 缓存。</p>
         <pre><code>{
   "kokoro": [
     { "id": "zf_xiaoxiao", "name": "晓晓", "gender": "female", "language": "zh" },
@@ -111,18 +156,18 @@ fetch("https://tts.example.com/api/tts", {
     { "id": "en-US-AvaNeural",      "name": "...", "gender": "Female", "locale": "en-US" }
   ]
 }</code></pre>
-        <p data-i18n-html="voicesUiNote">The API returns Microsoft’s full Edge catalog. The Web UI filters Edge voices to <code>zh-CN</code>, <code>zh-CN-liaoning</code>, <code>zh-CN-shaanxi</code>, <code>zh-HK</code>, <code>zh-TW</code>, <code>en-US</code>, <code>en-GB</code>. Dialect locales appear in the Chinese dropdown with a dialect tag. ShortNames are owned by Microsoft; renamed or delisted voices disappear with no local fallback catalog.</p>
+        <p data-i18n-html="voicesUiNote">本接口返回微软 Edge 全量目录。Web UI 仅展示 <code>zh-CN</code>、<code>zh-CN-liaoning</code>、<code>zh-CN-shaanxi</code>、<code>zh-HK</code>、<code>zh-TW</code>、<code>en-US</code>、<code>en-GB</code>。方言 locale 进入中文下拉并带方言标注。ShortName 归微软维护；上游改名或下架后本地无回退目录，对应音色会直接消失。</p>
         <div class="tester">
-            <div><button class="btn" onclick="testVoices()" data-i18n="btnSend">Send request</button></div>
+            <div><button type="button" class="btn" onclick="testVoices()" data-i18n="btnSend">发送请求</button></div>
             <div class="out" id="outVoices"></div>
         </div>
 
-        <h2 id="preview"><span class="method">GET</span><span class="path">/api/voices/preview</span></h2>
-        <p data-i18n-html="previewDesc">Synthesize a short built-in voice preview. Query parameters: <code>engine</code> (<code>kokoro</code> or <code>edge</code>), <code>voice</code>, and <code>speed</code> (<code>0.5</code>–<code>3.0</code>). The response is <code>audio/mpeg</code> with <code>Content-Disposition: inline</code>.</p>
+        <h2 id="preview"><span class="method get">GET</span><span class="path">/api/voices/preview</span></h2>
+        <p data-i18n-html="previewDesc">合成一段内置短音色试听。查询参数：<code>engine</code>（<code>kokoro</code> 或 <code>edge</code>）、<code>voice</code>、<code>speed</code>（<code>0.5</code>–<code>3.0</code>）。响应为 <code>audio/mpeg</code>，并使用 <code>Content-Disposition: inline</code>。</p>
 
-        <h2 id="tts"><span class="method">POST</span><span class="path">/api/tts</span></h2>
-        <p data-i18n="ttsDesc">Stream MP3 audio for the given text.</p>
-        <h3 data-i18n="ttsReqBody">Request body</h3>
+        <h2 id="tts"><span class="method post">POST</span><span class="path">/api/tts</span></h2>
+        <p data-i18n="ttsDesc">为给定文本流式返回 MP3 音频。</p>
+        <h3 data-i18n="ttsReqBody">请求体</h3>
         <pre><code>{
   "text": "你好世界",
   "engine": "kokoro",
@@ -130,32 +175,36 @@ fetch("https://tts.example.com/api/tts", {
   "speed": 1.0,
   "ssml": false
 }</code></pre>
+        <div class="table-scroll">
         <table>
-            <thead><tr><th data-i18n="thField">Field</th><th data-i18n="thType">Type</th><th data-i18n="thDefault">Default</th><th data-i18n="thDesc">Description</th></tr></thead>
+            <thead><tr><th data-i18n="thField">字段</th><th data-i18n="thType">类型</th><th data-i18n="thDefault">默认</th><th data-i18n="thDesc">说明</th></tr></thead>
             <tbody>
-                <tr><td><code>text</code></td><td>string</td><td>—</td><td data-i18n-html="ttsFieldText">Input text (required, non-empty; max length from <code>MAX_TEXT_LENGTH</code>, default <code>100000</code>)</td></tr>
-                <tr><td><code>engine</code></td><td>string</td><td><code>"kokoro"</code></td><td data-i18n-html="ttsFieldEngine"><code>"kokoro"</code> (on-device) or <code>"edge"</code> (Microsoft cloud)</td></tr>
-                <tr><td><code>voice</code></td><td>string</td><td><code>"zf_xiaoxiao"</code></td><td data-i18n-html="ttsFieldVoice">Voice ID from <code>/api/voices</code></td></tr>
-                <tr><td><code>speed</code></td><td>number</td><td><code>1.0</code></td><td data-i18n-html="ttsFieldSpeed">Playback speed, range <code>0.5</code>–<code>3.0</code></td></tr>
-                <tr><td><code>ssml</code></td><td>boolean</td><td><code>false</code></td><td data-i18n-html="ttsFieldSsml">Reserved flag. Raw SSML is currently rejected with <code>422</code>.</td></tr>
-                <tr><td><code>download</code></td><td>query</td><td><code>false</code></td><td data-i18n-html="ttsFieldDownload">Set <code>?download=true</code> to return <code>Content-Disposition: attachment</code>.</td></tr>
+                <tr><td><code>text</code></td><td>string</td><td>—</td><td data-i18n-html="ttsFieldText">输入文本（必填、非空，最大长度由 <code>MAX_TEXT_LENGTH</code> 控制，默认 <code>100000</code>）</td></tr>
+                <tr><td><code>engine</code></td><td>string</td><td><code>"kokoro"</code></td><td data-i18n-html="ttsFieldEngine"><code>"kokoro"</code>（本机）或 <code>"edge"</code>（微软云端）</td></tr>
+                <tr><td><code>voice</code></td><td>string</td><td><code>"zf_xiaoxiao"</code></td><td data-i18n-html="ttsFieldVoice">取自 <code>/api/voices</code> 的音色 ID</td></tr>
+                <tr><td><code>speed</code></td><td>number</td><td><code>1.0</code></td><td data-i18n-html="ttsFieldSpeed">语速，范围 <code>0.5</code>–<code>3.0</code></td></tr>
+                <tr><td><code>ssml</code></td><td>boolean</td><td><code>false</code></td><td data-i18n-html="ttsFieldSsml">预留字段。当前会显式拒绝原始 SSML 并返回 <code>422</code>，因为 edge-tts 会先转义输入文本再生成自己的 SSML 请求。</td></tr>
+                <tr><td><code>download</code></td><td>query</td><td><code>false</code></td><td data-i18n-html="ttsFieldDownload">设置 <code>?download=true</code> 返回 <code>Content-Disposition: attachment</code>。</td></tr>
             </tbody>
         </table>
-        <h3 data-i18n="ttsRespTitle">Response</h3>
+        </div>
+        <h3 data-i18n="ttsRespTitle">响应</h3>
+        <div class="table-scroll">
         <table>
-            <thead><tr><th data-i18n="thStatus">Status</th><th data-i18n="thDesc">Description</th></tr></thead>
+            <thead><tr><th data-i18n="thStatus">状态码</th><th data-i18n="thDesc">说明</th></tr></thead>
             <tbody>
-                <tr><td><code>200</code></td><td data-i18n-html="ttsResp200"><code>audio/mpeg</code> streaming response</td></tr>
-                <tr><td><code>400</code></td><td data-i18n="ttsResp400">Empty text, empty after Markdown cleaning, or no speakable content for the selected voice</td></tr>
-                <tr><td><code>401</code></td><td data-i18n="ttsResp401">Missing or wrong API key</td></tr>
-                <tr><td><code>429</code></td><td data-i18n="ttsResp429">ffmpeg process limit reached</td></tr>
-                <tr><td><code>422</code></td><td data-i18n-html="ttsResp422">Invalid field (including text over <code>MAX_TEXT_LENGTH</code>)</td></tr>
-                <tr><td><code>500</code></td><td data-i18n="ttsResp500">Kokoro/local synthesis failed before any audio was produced</td></tr>
-                <tr><td><code>502</code></td><td data-i18n="ttsResp502">Edge/upstream synthesis failed before any audio was produced</td></tr>
-                <tr><td><code>503</code></td><td data-i18n="ttsResp503">Engine not ready</td></tr>
-                <tr><td><code>504</code></td><td data-i18n="ttsResp504">Synthesis timed out before audio was ready</td></tr>
+                <tr><td><code>200</code></td><td data-i18n-html="ttsResp200"><code>audio/mpeg</code> 流式响应</td></tr>
+                <tr><td><code>400</code></td><td data-i18n="ttsResp400">文本为空、经 Markdown 清洗后为空，或所选音色无可发音内容</td></tr>
+                <tr><td><code>401</code></td><td data-i18n="ttsResp401">密钥缺失或错误</td></tr>
+                <tr><td><code>429</code></td><td data-i18n="ttsResp429">ffmpeg 子进程并发达到上限</td></tr>
+                <tr><td><code>422</code></td><td data-i18n-html="ttsResp422">字段非法（含文本超过 <code>MAX_TEXT_LENGTH</code>）</td></tr>
+                <tr><td><code>500</code></td><td data-i18n="ttsResp500">Kokoro / 本机合成在产出音频前失败</td></tr>
+                <tr><td><code>502</code></td><td data-i18n="ttsResp502">Edge / 上游合成在产出音频前失败</td></tr>
+                <tr><td><code>503</code></td><td data-i18n="ttsResp503">引擎未就绪</td></tr>
+                <tr><td><code>504</code></td><td data-i18n="ttsResp504">首段音频就绪前合成超时</td></tr>
             </tbody>
         </table>
+        </div>
         <div class="tester">
             <div class="field">
                 <label for="ttsText">text</label>
@@ -175,21 +224,21 @@ fetch("https://tts.example.com/api/tts", {
                     <input id="ttsSpeed" type="number" value="1.0" step="0.05" min="0.5" max="3.0">
                 </div>
             </div>
-            <label class="check"><input id="ttsDownload" type="checkbox"> <span data-i18n="ttsDownloadLabel">Download as attachment</span></label>
-            <div><button class="btn" id="ttsBtn" onclick="testTts()" data-i18n="btnSendPlay">Send request and play</button></div>
+            <label class="row-inline" style="font-size:.8rem;color:var(--text-2)"><input id="ttsDownload" type="checkbox" style="width:auto;margin:0"> <span data-i18n="ttsDownloadLabel">作为附件下载</span></label>
+            <div><button type="button" class="btn" id="ttsBtn" onclick="testTts()" data-i18n="btnSendPlay">发送请求并播放</button></div>
             <div class="out" id="outTts"></div>
             <audio id="ttsAudio" controls hidden></audio>
         </div>
 
-        <h2 id="openai"><span class="method">POST</span><span class="path">/v1/audio/speech</span></h2>
-        <p data-i18n-html="openaiDesc">OpenAI-compatible binary speech endpoint for SDKs and agents such as Hermes and OpenClaw. Set the client base URL to <code>http://&lt;host&gt;:8880/v1</code>.</p>
+        <h2 id="openai"><span class="method post">POST</span><span class="path">/v1/audio/speech</span></h2>
+        <p data-i18n-html="openaiDesc">供 OpenAI SDK、Hermes、OpenClaw 等客户端使用的二进制语音兼容端点。将客户端 base URL 设为 <code>http://&lt;host&gt;:8880/v1</code>。</p>
         <ul>
-            <li data-i18n-html="openaiAuth"><strong>Authentication</strong>: when <code>TTS_API_KEY</code> is configured, send Bearer or <code>X-API-Key</code>; forged same-origin headers never bypass <code>/v1</code>.</li>
-            <li data-i18n-html="openaiFormats"><strong>Formats</strong>: <code>mp3</code>, <code>opus</code>, <code>aac</code>, <code>flac</code>, <code>wav</code>, and raw 24 kHz mono s16le <code>pcm</code>. MIME and filename extension follow the requested format.</li>
-            <li data-i18n-html="openaiVoices"><strong>Voices</strong>: real IDs for the selected model (Edge/Kokoro), or seven aliases including <code>coral</code>. A Kokoro ID requires <code>model:"kokoro"</code>. <code>alloy</code>/<code>coral</code> use adult Edge voice Ava; real Ana remains selectable by ID.</li>
-            <li data-i18n-html="openaiKokoroScripts"><strong>Kokoro scripts</strong>: English voices allow Latin letters and Chinese voices allow Han letters; other Unicode letter scripts return <code>422</code> before synthesis. Numbers, punctuation, whitespace, and combining marks are neutral.</li>
-            <li data-i18n-html="openaiBoundaries"><strong>Explicit boundaries</strong>: SSE, non-empty <code>instructions</code>, <code>lang_code</code>/<code>lang</code>/<code>language</code>, the guide-only <code>format</code> alias, and custom voice objects are not implemented and return <code>400</code>/<code>422</code>.</li>
-            <li data-i18n-html="openaiMore"><strong>Full contract</strong>: error shape, format table, model fallback, discovery-subset differences, and client matrices are documented in the repository <code>API.md</code> and compatibility audit.</li>
+            <li data-i18n-html="openaiAuth"><strong>鉴权</strong>：配置 <code>TTS_API_KEY</code> 后必须发送 Bearer 或 <code>X-API-Key</code>；伪造同源头也不能绕过 <code>/v1</code>。</li>
+            <li data-i18n-html="openaiFormats"><strong>格式</strong>：<code>mp3</code>、<code>opus</code>、<code>aac</code>、<code>flac</code>、<code>wav</code>，以及 raw 24 kHz 单声道 s16le <code>pcm</code>；MIME 与文件扩展名跟随请求格式。</li>
+            <li data-i18n-html="openaiVoices"><strong>音色</strong>：所选 model 对应引擎的真实 ID，或包括 <code>coral</code> 在内的七个别名。Kokoro ID 必须同时显式设置 <code>model:&quot;kokoro&quot;</code>。<code>alloy</code>/<code>coral</code> 使用成年 Edge 女声 Ava；真实 Ana 仍可按 ID 手选。</li>
+            <li data-i18n-html="openaiKokoroScripts"><strong>Kokoro 脚本</strong>：英文音色只允许 Latin 字母，中文音色只允许 Han 汉字；其他 Unicode 字母脚本在合成前返回 <code>422</code>。数字、标点、空白和组合附加符号不决定脚本。</li>
+            <li data-i18n-html="openaiBoundaries"><strong>明确边界</strong>：SSE、非空 <code>instructions</code>、<code>lang_code</code>/<code>lang</code>/<code>language</code>、仅见于指南示例的 <code>format</code> 别名与 custom voice 对象尚未实现，会返回 <code>400</code>/<code>422</code>。</li>
+            <li data-i18n-html="openaiMore"><strong>完整契约</strong>：错误形状、格式表、model 回退、发现接口子集差异与客户端矩阵见仓库 <code>API.md</code> 和兼容性审计文档。</li>
         </ul>
         <pre><code>curl http://localhost:8880/v1/audio/speech \
   -H "Authorization: Bearer $TTS_API_KEY" \
@@ -197,45 +246,47 @@ fetch("https://tts.example.com/api/tts", {
   -d '{"input":"Hello","model":"edge","voice":"coral","response_format":"mp3"}' \
   --output speech.mp3</code></pre>
 
-        <h2 id="ws"><span class="method">WS</span><span class="path">/ws/tts</span></h2>
-        <p data-i18n="wsDesc">Interactive TTS session. Send a JSON request, receive a stream of binary PCM frames interleaved with JSON control messages. The connection stays open after a request completes, so you can send the next request.</p>
+        <h2 id="ws"><span class="method ws">WS</span><span class="path">/ws/tts</span></h2>
+        <p data-i18n="wsDesc">交互式 TTS 会话。发送 JSON 请求，接收二进制 PCM 帧与 JSON 控制消息交错的流。连接在一次请求完成后保持打开，可继续发下一个请求。</p>
 
-        <h3 data-i18n="wsC2S">Client → Server</h3>
+        <h3 data-i18n="wsC2S">客户端 → 服务端</h3>
         <pre><code>{
   "text": "第一句。\n第二句。",
   "engine": "kokoro",
   "voice": "zf_xiaoxiao",
   "speed": 1.0
 }</code></pre>
-        <p data-i18n-html="wsC2SNote">Separate sentences with <code>\n</code> — the server uses these as synthesis units and aligns segment boundaries 1:1 for gapless streaming. <code>speed</code> is clamped server-side to <code>0.5</code>–<code>3.0</code>.</p>
+        <p data-i18n-html="wsC2SNote">用 <code>\n</code> 分隔句子——服务端以此为合成单元，段边界 1:1 对齐，实现无缝流式播放。<code>speed</code> 服务端会钳制到 <code>0.5</code>–<code>3.0</code>。</p>
 
-        <h3 data-i18n="wsS2C">Server → Client</h3>
+        <h3 data-i18n="wsS2C">服务端 → 客户端</h3>
+        <div class="table-scroll">
         <table>
-            <thead><tr><th data-i18n="thMessage">Message</th><th data-i18n="thType">Type</th><th data-i18n="thDesc">Description</th></tr></thead>
+            <thead><tr><th data-i18n="thMessage">消息</th><th data-i18n="thType">类型</th><th data-i18n="thDesc">说明</th></tr></thead>
             <tbody>
-                <tr><td><code>{"type":"start"}</code></td><td>JSON</td><td data-i18n="wsMsgStart">Begin processing a request</td></tr>
-                <tr><td><code>{"type":"seg","text":"..."}</code></td><td>JSON</td><td data-i18n="wsMsgSeg">Sentence boundary marker; marks the start of one synthesis unit in the PCM stream</td></tr>
-                <tr><td data-i18n="wsMsgBinary">Binary frame</td><td>ArrayBuffer</td><td data-i18n="wsMsgBinaryDesc">24kHz 16-bit mono PCM chunk (typically 2048 bytes)</td></tr>
-                <tr><td><code>{"type":"end"}</code></td><td>JSON</td><td data-i18n="wsMsgEnd">All audio sent; connection stays open</td></tr>
-                <tr><td><code>{"type":"error","message":"..."}</code></td><td>JSON</td><td data-i18n="wsMsgError">Request rejected or synthesis failed; connection stays open</td></tr>
+                <tr><td><code>{"type":"start"}</code></td><td>JSON</td><td data-i18n="wsMsgStart">开始处理请求</td></tr>
+                <tr><td><code>{"type":"seg","text":"..."}</code></td><td>JSON</td><td data-i18n="wsMsgSeg">句边界标记，标识 PCM 流中一个合成单元的起点</td></tr>
+                <tr><td data-i18n="wsMsgBinary">二进制帧</td><td>ArrayBuffer</td><td data-i18n="wsMsgBinaryDesc">24kHz 16-bit 单声道 PCM 块（通常 2048 字节）</td></tr>
+                <tr><td><code>{"type":"end"}</code></td><td>JSON</td><td data-i18n="wsMsgEnd">音频发送完毕，连接保持打开</td></tr>
+                <tr><td><code>{"type":"error","message":"..."}</code></td><td>JSON</td><td data-i18n="wsMsgError">请求被拒或合成失败，连接保持打开</td></tr>
             </tbody>
         </table>
-        <p data-i18n-html="wsErrorDesc"><code>error</code> covers: invalid JSON, missing/empty <code>text</code>, text over length, unknown <code>engine</code>, unknown Kokoro <code>voice</code>, and synthesis failure (e.g. an invalid Edge voice or engine fault). On synthesis failure the server sends <code>error</code> instead of <code>end</code>, so the client leaves the "synthesizing" state without a false success.</p>
+        </div>
+        <p data-i18n-html="wsErrorDesc"><code>error</code> 覆盖：非法 JSON、缺失/空 <code>text</code>、文本超长、未知 <code>engine</code>、未知 Kokoro <code>voice</code>、合成失败（如非法 Edge 音色或引擎故障）。合成失败时服务端发 <code>error</code> 而非 <code>end</code>，客户端据此脱离「合成中」状态，不伪装成功。</p>
 
-        <h3 data-i18n="wsCancelTitle">Cancel / Interrupt</h3>
-        <p data-i18n="wsCancelDesc">While the server is synthesizing, the client can send any message (or close the connection) to cancel the current request. The signal immediately wakes Edge I/O and queued Kokoro work; a queued Kokoro request does not wait to acquire synthesis-slot capacity. This does not make resource cleanup instantaneous: before listening for the next request, the server waits for the Edge decoder process to exit or for an already-running Kokoro inference to stop cooperatively at the next generated chunk, then completes cleanup.</p>
+        <h3 data-i18n="wsCancelTitle">取消 / 打断</h3>
+        <p data-i18n="wsCancelDesc">合成期间，客户端发送任意消息（或关闭连接）即可取消当前请求。该信号会立即唤醒 Edge I/O 与排队中的 Kokoro 请求；排队请求无需等到取得合成槽位。这不表示资源回收也瞬间完成：服务端仍会等待 Edge 解码器进程退出，或等待已运行的 Kokoro 推理在下一个生成块边界协作停止并完成清理，然后才开始监听下一请求。</p>
 
-        <h3 data-i18n="wsAutoTitle">Auto engine</h3>
-        <p data-i18n-html="wsAutoDesc"><code>"engine":"auto"</code> is a <strong>client-side UI option only</strong> — it is never sent to the server. When Auto is selected, the browser splits by sentence and language boundary: Chinese (including Chinese punctuation) routes to the Chinese voice, and English (including single terms/all-caps abbreviations like <code>DNS</code>, <code>OpenWrt</code>) always routes to the English voice. Each Kokoro pipeline is monolingual — the Chinese pipeline cannot even pronounce isolated English abbreviations (official issues #95/#238), so English is never merged into a Chinese segment.</p>
+        <h3 data-i18n="wsAutoTitle">Auto 引擎</h3>
+        <p data-i18n-html="wsAutoDesc"><code>"engine":"auto"</code> 是<strong>纯前端 UI 选项</strong>，从不发往服务端。选中 Auto 时，浏览器按句与语言边界切分：中文（含中文标点）路由到中文音色，英文（含单个术语/全大写缩写如 <code>DNS</code>、<code>OpenWrt</code>）一律路由到英文音色。Kokoro 每个 pipeline 单语言，中文 pipeline 连孤立英文缩写都读不出（官方 issue #95/#238），故绝不把英文合并进中文段。</p>
 
-        <h3 data-i18n="wsPrepTitle">Text preprocessing</h3>
-        <p data-i18n="wsPrepDesc1">Before synthesis the server strips Markdown formatting (code blocks, inline code, images, links, headings, blockquotes, lists, bold/italic/strikethrough, horizontal rules) and removes quotation marks (straight/curly double quotes, CJK corner brackets, and Chinese book-title brackets), preventing markup from being read aloud or quotes producing phoneme artifacts in Kokoro.</p>
-        <p data-i18n-html="wsPrepDesc2">Additionally Kokoro applies per-voice language filtering (a fallback safeguard): Chinese voices (<code>zf_*</code>/<code>zm_*</code>) strip all English letters before synthesis, English voices (<code>af_*</code>/<code>am_*</code>) strip all CJK characters. Each Kokoro pipeline is monolingual and mispronounces cross-language text, so stripping the other language is preferable to reading garbage. For mixed Chinese/English text, use Auto mode in the UI to route per sentence.</p>
+        <h3 data-i18n="wsPrepTitle">文本预处理</h3>
+        <p data-i18n="wsPrepDesc1">服务端合成前自动剥离 Markdown 标记（代码块、行内代码、图片、链接、标题、引用、列表、粗体/斜体/删除线、分隔线）并移除引号（直/弯双引号、中文方括号引号、书名号），避免标记被读出或引号在 Kokoro 中产生音素杂音。</p>
+        <p data-i18n-html="wsPrepDesc2">此外 Kokoro 按音色做语言过滤（兜底防线）：中文音色（<code>zf_*</code>/<code>zm_*</code>）合成前剥离全部英文字母，英文音色（<code>af_*</code>/<code>am_*</code>）剥离全部 CJK 字符。Kokoro 每个 pipeline 单语言、跨语言必读错，故剥离另一语言比硬读乱码更可接受。混合中英文本请在 UI 使用 Auto 模式按句路由到对应音色。</p>
 
-        <h3 data-i18n="wsTestTitle">Online test</h3>
+        <h3 data-i18n="wsTestTitle">在线测试</h3>
         <div class="tester">
             <div class="field">
-                <label for="wsText" data-i18n="wsTextLabel">text (use line breaks to split sentences)</label>
+                <label for="wsText" data-i18n="wsTextLabel">text（可用换行分句）</label>
                 <textarea id="wsText">第一句测试。
 第二句测试。</textarea>
             </div>
@@ -253,35 +304,41 @@ fetch("https://tts.example.com/api/tts", {
                     <input id="wsSpeed" type="number" value="1.0" step="0.05" min="0.5" max="3.0">
                 </div>
             </div>
-            <div><button class="btn" id="wsBtn" onclick="testWs()" data-i18n="btnWsConnect">Connect, synthesize and play</button></div>
+            <div><button type="button" class="btn" id="wsBtn" onclick="testWs()" data-i18n="btnWsConnect">连接并合成播放</button></div>
             <div class="out" id="outWs"></div>
         </div>
 
-        <h2 id="format" data-i18n="formatTitle">Audio format</h2>
+        <h2 id="format" data-i18n="formatTitle">音频格式</h2>
+        <div class="table-scroll">
         <table>
-            <thead><tr><th data-i18n="thParam">Parameter</th><th data-i18n="thValue">Value</th></tr></thead>
+            <thead><tr><th data-i18n="thParam">参数</th><th data-i18n="thValue">值</th></tr></thead>
             <tbody>
-                <tr><td data-i18n="fmtSampleRate">Sample rate</td><td><strong>24000 Hz</strong></td></tr>
-                <tr><td data-i18n="fmtChannels">Channels</td><td><strong data-i18n="fmtMono">mono (1)</strong></td></tr>
-                <tr><td data-i18n="fmtBitDepth">Bit depth</td><td data-i18n-html="fmtBitDepthVal"><strong>16-bit signed little-endian PCM</strong> (WebSocket) / <strong>MP3</strong> (REST)</td></tr>
+                <tr><td data-i18n="fmtSampleRate">采样率</td><td><strong>24000 Hz</strong></td></tr>
+                <tr><td data-i18n="fmtChannels">声道</td><td><strong data-i18n="fmtMono">单声道 (mono)</strong></td></tr>
+                <tr><td data-i18n="fmtBitDepth">位深</td><td data-i18n-html="fmtBitDepthVal"><strong>16-bit 有符号小端 PCM</strong>（WebSocket）/ <strong>MP3</strong>（REST）</td></tr>
             </tbody>
         </table>
+        </div>
 
-        <h2 id="static" data-i18n="staticTitle">Static files</h2>
+        <h2 id="static" data-i18n="staticTitle">静态资源</h2>
+        <div class="table-scroll">
         <table>
-            <thead><tr><th data-i18n="thPath">Path</th><th data-i18n="thContent">Content</th></tr></thead>
+            <thead><tr><th data-i18n="thPath">路径</th><th data-i18n="thContent">内容</th></tr></thead>
             <tbody>
-                <tr><td><a href="/index.html">/index.html</a></td><td data-i18n="staticUi">Single-page browser UI</td></tr>
-                <tr><td><code>/static/style.css</code></td><td data-i18n="staticCss">Stylesheet</td></tr>
-                <tr><td><a href="/api">/api</a></td><td data-i18n="staticDoc">This docs page</td></tr>
-                <tr><td><code>/favicon.ico</code></td><td data-i18n="staticFavicon">Site favicon (200)</td></tr>
+                <tr><td><a href="/index.html">/index.html</a></td><td data-i18n="staticUi">单页浏览器 UI</td></tr>
+                <tr><td><code>/static/style.css</code></td><td data-i18n="staticCss">样式表</td></tr>
+                <tr><td><a href="/api">/api</a></td><td data-i18n="staticDoc">本文档页</td></tr>
+                <tr><td><code>/favicon.ico</code></td><td data-i18n="staticFavicon">站点 favicon (200)</td></tr>
             </tbody>
         </table>
+        </div>
 
         <footer data-i18n-html="footer">
-            Built-in API Key authentication (<code>TTS_API_KEY</code>, see Authentication above); for real network isolation still deploy behind a reverse proxy such as Caddy. Full reference in the repo <code>API.md</code>.
+            内置 API Key 鉴权（<code>TTS_API_KEY</code>，见上方「鉴权密钥」）；真正的网络隔离仍建议部署在 Caddy 等反向代理之后。完整参考见仓库 <code>API.md</code>。
         </footer>
-    </div>
+    </main>
+</div>
+
 
 <script>
 // ============================================================
@@ -291,6 +348,13 @@ const I18N = {
     en: {
         docTitle: "TTS-API Reference",
         pageTitle: "TTS-API Reference",
+        brandTag: "API Reference",
+        tocTitle: "Contents",
+        navHome: "Studio",
+        navApi: "API Docs",
+        navAdmin: "Admin",
+        langTitle: "Switch language (中文 / English)",
+        themeTitle: "Toggle light / dark",
         sub: "Streaming text-to-speech · 24kHz mono 16-bit PCM · Kokoro on-device / Edge Microsoft cloud",
         tocAuth: "Authentication", tocHealth: "Health check", tocAuthProbe: "Key probe",
         tocLogs: "Logs", tocVoices: "Voices", tocPreview: "Voice preview",
@@ -402,6 +466,13 @@ const I18N = {
     zh: {
         docTitle: "TTS-API 文档",
         pageTitle: "TTS-API 文档",
+        brandTag: "接口文档",
+        tocTitle: "目录",
+        navHome: "朗读台",
+        navApi: "API 文档",
+        navAdmin: "管理后台",
+        langTitle: "切换界面语言（中文 / English）",
+        themeTitle: "切换白天 / 夜间",
         sub: "流式文本转语音服务 · 24kHz 单声道 16-bit PCM · Kokoro 本机合成 / Edge 微软在线",
         tocAuth: "鉴权密钥", tocHealth: "健康检查", tocAuthProbe: "密钥探测",
         tocLogs: "日志", tocVoices: "音色列表", tocPreview: "音色试听",
@@ -511,8 +582,22 @@ const I18N = {
         outPlaceholder: "响应将显示在这里…",
     },
 };
-let currentLang = localStorage.getItem("apiLang") === "zh" ? "zh" : "en";
+let currentLang = localStorage.getItem("apiLang") === "en" ? "en" : "zh";
 function t(key) { return (I18N[currentLang] && I18N[currentLang][key]) || key; }
+
+function applyTheme(theme) {
+    const isDark = theme === "dark";
+    document.documentElement.classList.toggle("dark", isDark);
+    const sun = document.getElementById("iconSun");
+    const moon = document.getElementById("iconMoon");
+    if (sun) sun.classList.toggle("hidden", isDark);
+    if (moon) moon.classList.toggle("hidden", !isDark);
+}
+function toggleTheme() {
+    const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+    localStorage.setItem("theme", next);
+    applyTheme(next);
+}
 
 function applyLang() {
     const dict = I18N[currentLang];
@@ -801,8 +886,9 @@ function syncTesterVoice(prefix) {
 document.getElementById("ttsEngine").addEventListener("change", () => syncTesterVoice("tts"));
 document.getElementById("wsEngine").addEventListener("change", () => syncTesterVoice("ws"));
 
-// 初始化：应用语言(默认英文)后加载密钥
+// 初始化：应用语言(默认中文)与主题后加载密钥
 applyLang();
+applyTheme(document.documentElement.classList.contains("dark") ? "dark" : "light");
 loadKey();
 </script>
 </body>

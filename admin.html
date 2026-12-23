@@ -44,7 +44,11 @@
             仅管理员账号可进入。首次使用请在服务端设置 <code>TTS_ADMIN_USER</code> 与
             <code>TTS_ADMIN_PASSWORD</code>（至少 12 位）后重启服务；未配置数据库时后台不可用，但业务接口不受影响。
         </p>
-        <div style="margin-top:.8rem;display:flex;justify-content:flex-end">
+        <div class="adm-login-links">
+            <div style="display:flex;gap:.9rem">
+                <a href="/index.html">← 返回朗读台</a>
+                <a href="/api">API 文档</a>
+            </div>
             <button type="button" class="adm-btn ghost sm" onclick="toggleTheme()">切换深色 / 浅色</button>
         </div>
     </div>
@@ -87,6 +91,16 @@
             </button>
         </nav>
         <div class="adm-side-foot">
+            <nav class="adm-side-links" aria-label="快捷入口">
+                <a href="/index.html">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                    返回朗读台
+                </a>
+                <a href="/api">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    API 文档
+                </a>
+            </nav>
             <div class="adm-user">
                 <span>当前管理员</span>
                 <strong id="currentUser">—</strong>
@@ -102,6 +116,16 @@
         <div class="adm-topbar">
             <h1 id="pageTitle">概览</h1>
             <span class="spacer"></span>
+            <div class="adm-top-links">
+                <a class="adm-top-link" href="/index.html">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                    朗读台
+                </a>
+                <a class="adm-top-link" href="/api">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    API 文档
+                </a>
+            </div>
             <span id="globalStatus" class="adm-status-pill"><span class="dot"></span><span id="globalStatusText">加载中</span></span>
         </div>
 
